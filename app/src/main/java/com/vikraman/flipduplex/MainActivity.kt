@@ -1,6 +1,8 @@
 package com.vikraman.flipduplex
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -12,6 +14,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
@@ -41,6 +47,8 @@ class MainActivity : ComponentActivity() {
     private val printHistory = mutableStateListOf<String>()
     private var pageCount by mutableIntStateOf(0)
     private var pageRange by mutableStateOf("All pages")
+    private val pageThumbnails = mutableStateListOf<Pair<Int, Bitmap>>()
+    private val selectedPreviewPages = mutableStateListOf<Int>()
     private var status by mutableStateOf("Choose a PDF to begin.")
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
@@ -77,6 +85,26 @@ class MainActivity : ComponentActivity() {
             selectedPdf = uri
             pdfName = uri.lastPathSegment ?: "Selected PDF"
             pageCount = PdfPassPrintAdapter.countPages(this, uri)
+            pageThumbnails.forEach { it.second.recycle() }
+            pageThumbnails.clear()
+            selectedPreviewPages.clear()
+            pageRange = "All pages"
+            runCatching {
+                contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                    PdfRenderer(descriptor).use { renderer ->
+                        for (index in 0 until minOf(renderer.pageCount, 20)) {
+                            renderer.openPage(index).use { page ->
+                                val width = 144
+                                val height = (width.toFloat() * page.height / page.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+                                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                bitmap.eraseColor(android.graphics.Color.WHITE)
+                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                pageThumbnails.add((index + 1) to bitmap)
+                            }
+                        }
+                    }
+                }
+            }
             frontPassStarted = false
             status = if (pageCount > 0) "$pageCount pages ready." else "Could not read this PDF."
         }
@@ -155,6 +183,16 @@ class MainActivity : ComponentActivity() {
                             pdfName = pdfName,
                             pageCount = pageCount,
                             pageRange = pageRange,
+                            pageThumbnails = pageThumbnails.toList(),
+                            selectedPreviewPages = selectedPreviewPages.toSet(),
+                            onTogglePreviewPage = { page ->
+                                if (selectedPreviewPages.contains(page)) selectedPreviewPages.remove(page) else selectedPreviewPages.add(page)
+                                pageRange = if (selectedPreviewPages.isEmpty()) "All pages" else selectedPreviewPages.sorted().joinToString(",")
+                            },
+                            onClearPreviewSelection = {
+                                selectedPreviewPages.clear()
+                                pageRange = "All pages"
+                            },
                             onPageRangeChange = { pageRange = it },
                             status = status,
                             backOrder = backOrder,
@@ -331,6 +369,10 @@ private fun FlipDuplexScreen(
     pdfName: String?,
     pageCount: Int,
     pageRange: String,
+    pageThumbnails: List<Pair<Int, Bitmap>>,
+    selectedPreviewPages: Set<Int>,
+    onTogglePreviewPage: (Int) -> Unit,
+    onClearPreviewSelection: () -> Unit,
     onPageRangeChange: (String) -> Unit,
     status: String,
     backOrder: PageOrder,
@@ -478,6 +520,35 @@ private fun FlipDuplexScreen(
                 Slider(value = photoMargin.toFloat(), onValueChange = { onPhotoMargin(it.toInt()) }, valueRange = 0f..15f, steps = 14)
                 Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) { Text("Print selected photos") }
             }
+        }
+
+        if (pageThumbnails.isNotEmpty()) {
+            SectionHeading("Page preview", "Tap thumbnails to include or exclude pages")
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(pageThumbnails, key = { it.first }) { item ->
+                    val selected = selectedPreviewPages.isEmpty() || selectedPreviewPages.contains(item.first)
+                    Card(
+                        modifier = Modifier.width(104.dp).clickable { onTogglePreviewPage(item.first) },
+                        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+                        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                    ) {
+                        Column(Modifier.padding(6.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            androidx.compose.foundation.Image(
+                                bitmap = item.second.asImageBitmap(),
+                                contentDescription = "PDF page " + item.first,
+                                modifier = Modifier.fillMaxWidth().height(132.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Text("Page " + item.first, style = MaterialTheme.typography.labelMedium)
+                            Text(if (selected) "Included" else "Excluded", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+            if (pageCount > pageThumbnails.size) {
+                Text("Showing first " + pageThumbnails.size + " of " + pageCount + " pages. Use the page-range field for later pages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = onClearPreviewSelection, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear thumbnail selection") }
         }
 
         SectionHeading("Pages to print", "Choose all pages or enter specific page numbers")
