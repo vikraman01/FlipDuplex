@@ -9,6 +9,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -17,11 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vikraman.flipduplex.duplex.*
 import com.vikraman.flipduplex.printing.PdfPassPrintAdapter
+import com.vikraman.flipduplex.printing.ImagePrintAdapter
 import com.vikraman.flipduplex.printing.PrinterTestPrintAdapter
 
 class MainActivity : ComponentActivity() {
     private var selectedPdf by mutableStateOf<Uri?>(null)
     private var pdfName by mutableStateOf<String?>(null)
+    private var selectedImage by mutableStateOf<Uri?>(null)
+    private var imageName by mutableStateOf<String?>(null)
+    private val printHistory = mutableStateListOf<String>()
     private var pageCount by mutableIntStateOf(0)
     private var status by mutableStateOf("Choose a PDF to begin.")
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
@@ -38,6 +49,15 @@ class MainActivity : ComponentActivity() {
 
     private val prefs by lazy { getSharedPreferences("printer_profile", Context.MODE_PRIVATE) }
 
+    private val openImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            selectedImage = uri
+            imageName = uri.lastPathSegment ?: "Selected photo"
+            status = "Photo ready to print."
+        }
+    }
+
     private val openPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -52,6 +72,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         calibrated = prefs.getBoolean("calibrated", false)
+        prefs.getString("history", "")?.lineSequence()?.filter { it.isNotBlank() }?.take(12)?.forEach { printHistory.add(it) }
         backOrder = if (prefs.getString("backOrder", "REVERSE") == "NORMAL") PageOrder.NORMAL else PageOrder.REVERSE
         exitChoice = if (prefs.getString("exit", "FRONT") == "TOP") PaperExit.TOP else PaperExit.FRONT
         inputChoice = if (prefs.getString("input", "BACK") == "FRONT") PaperInput.FRONT else PaperInput.BACK
@@ -93,7 +114,11 @@ class MainActivity : ComponentActivity() {
                             paperInput = inputChoice,
                             outputSide = outputChoice,
                             backOrientation = backOrientation,
+                            imageName = imageName,
+                            history = printHistory.toList(),
                             onChoose = { openPdf.launch(arrayOf("application/pdf")) },
+                            onChooseImage = { openImage.launch(arrayOf("image/*")) },
+                            onPrintImage = { printSelectedImage() },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
                             onBackOrder = { backOrder = it },
@@ -103,6 +128,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun printSelectedImage() {
+        val uri = selectedImage ?: return
+        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+        manager.print("FlipDuplex photo", ImagePrintAdapter(this, uri), null)
+        addHistory("Photo · ${imageName ?: "Image"}")
+        status = "Photo print dialog opened."
+    }
+
+    private fun addHistory(entry: String) {
+        printHistory.add(0, "${java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date())} · $entry")
+        while (printHistory.size > 12) printHistory.removeAt(printHistory.lastIndex)
+        prefs.edit().putString("history", printHistory.joinToString("\\n")).apply()
     }
 
     private fun printCalibrationPass(front: Boolean) {
@@ -151,6 +190,7 @@ class MainActivity : ComponentActivity() {
             ),
             null
         )
+        addHistory("${pdfName ?: "PDF"} · ${side.name.lowercase()} sides")
         if (side == PageSide.FRONT) {
             frontPassStarted = true
             status = "Front-side print dialog opened. Finish printing, reinsert the stack using the saved instructions, then print backs."
@@ -223,7 +263,7 @@ private fun FlipDuplexScreen(
                 Button(onClick = onPrintBack, enabled = pageCount > 1 && frontPassStarted, modifier = Modifier.fillMaxWidth()) { Text("Print back sides") }
             }
         }
-        Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (history.isNotEmpty()) {\n            Card(Modifier.fillMaxWidth()) {\n                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                    Text("Recent print history", style = MaterialTheme.typography.titleMedium)\n                    history.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }\n                }\n            }\n        }\n        Text(status, style = MaterialTheme.typography.bodyMedium)
         Text("Documents stay on this device. Printing is handled by Android's installed print service.", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -296,7 +336,7 @@ private fun CalibrationWizard(
                 Text("Instruction ${guideStep + 1} of 5", color = MaterialTheme.colorScheme.primary)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text("↕", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+                        val motion = rememberInfiniteTransition(label = "paperFlip")\n                        val angle = motion.animateFloat(initialValue = -12f, targetValue = 12f, animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "paperAngle")\n                        Text("▤  ↻", modifier = Modifier.graphicsLayer { rotationZ = angle.value }, style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
                         Text(guide[guideStep], style = MaterialTheme.typography.titleMedium)
                         Text("Follow the direction shown for your printer's selected output and input trays.")
                     }
