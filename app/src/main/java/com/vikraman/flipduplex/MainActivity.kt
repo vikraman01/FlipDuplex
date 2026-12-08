@@ -375,7 +375,8 @@ class MainActivity : ComponentActivity() {
                 pages,
                 rotatePages180 = side == PageSide.BACK && prefs.getString("backOrientation", "RIGHT_WAY_UP") == "UPSIDE_DOWN",
                 pagesPerSheet = pdfPagesPerSheet,
-                grayscale = grayscalePdf
+                grayscale = grayscalePdf,
+                booklet = bookletMode
             ),
             null
         )
