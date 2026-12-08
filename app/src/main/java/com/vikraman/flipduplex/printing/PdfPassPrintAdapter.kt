@@ -62,7 +62,8 @@ class PdfPassPrintAdapter(
         try {
             context.contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
-                    val first = renderer.openPage(sourcePages.first())
+                    val firstSourcePage = sourcePages.firstOrNull { it >= 0 } ?: throw IllegalStateException("No printable pages in this pass.")
+                    val first = renderer.openPage(firstSourcePage)
                     val pageWidth = first.width.coerceAtLeast(1)
                     val sheetHeight = first.height.coerceAtLeast(1)
                     val sheetWidth = if (booklet) pageWidth * 2 else pageWidth
