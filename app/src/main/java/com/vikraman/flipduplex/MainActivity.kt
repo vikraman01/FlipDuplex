@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
     private var backOrientation by mutableStateOf(BackOrientation.RIGHT_WAY_UP)
     private var backTestNumber by mutableIntStateOf(4)
     private var calibrated by mutableStateOf(false)
+    private var profileName by mutableStateOf("My printer")
+    private val savedProfiles = mutableStateListOf<String>()
 
     private val prefs by lazy { getSharedPreferences("printer_profile", Context.MODE_PRIVATE) }
 
@@ -73,6 +75,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         calibrated = prefs.getBoolean("calibrated", false)
         prefs.getString("history", "")?.lineSequence()?.filter { it.isNotBlank() }?.take(12)?.forEach { printHistory.add(it) }
+        prefs.getStringSet("profiles", emptySet())?.sorted()?.forEach { savedProfiles.add(it) }
+        profileName = prefs.getString("activeProfile", "My printer") ?: "My printer"
         backOrder = if (prefs.getString("backOrder", "REVERSE") == "NORMAL") PageOrder.NORMAL else PageOrder.REVERSE
         exitChoice = if (prefs.getString("exit", "FRONT") == "TOP") PaperExit.TOP else PaperExit.FRONT
         inputChoice = if (prefs.getString("input", "BACK") == "FRONT") PaperInput.FRONT else PaperInput.BACK
@@ -116,6 +120,11 @@ class MainActivity : ComponentActivity() {
                             backOrientation = backOrientation,
                             imageName = imageName,
                             history = printHistory.toList(),
+                            profileName = profileName,
+                            savedProfiles = savedProfiles.toList(),
+                            onProfileNameChange = { profileName = it },
+                            onSaveProfile = { savePrinterProfile() },
+                            onSelectProfile = { loadPrinterProfile(it) },
                             onChoose = { openPdf.launch(arrayOf("application/pdf")) },
                             onChooseImage = { openImage.launch(arrayOf("image/*")) },
                             onPrintImage = { printSelectedImage() },
@@ -153,6 +162,31 @@ class MainActivity : ComponentActivity() {
             null
         )
         status = if (front) "Calibration front test sent to Android print service." else "Calibration back test sent to Android print service."
+    }
+
+    private fun savePrinterProfile() {
+        val cleanName = profileName.trim().take(40)
+        if (cleanName.isBlank()) { status = "Enter a printer profile name."; return }
+        val encoded = listOf(exitChoice.name, inputChoice.name, outputChoice.name, backOrientation.name, backOrder.name).joinToString("|")
+        val names = (prefs.getStringSet("profiles", emptySet()) ?: emptySet()).toMutableSet().apply { add(cleanName) }
+        prefs.edit().putString("profile:$cleanName", encoded).putStringSet("profiles", names).putString("activeProfile", cleanName).apply()
+        if (!savedProfiles.contains(cleanName)) savedProfiles.add(cleanName)
+        profileName = cleanName
+        status = "Saved printer profile: $cleanName"
+    }
+
+    private fun loadPrinterProfile(name: String) {
+        val values = prefs.getString("profile:$name", null)?.split("|") ?: return
+        if (values.size < 5) return
+        exitChoice = runCatching { PaperExit.valueOf(values[0]) }.getOrDefault(PaperExit.FRONT)
+        inputChoice = runCatching { PaperInput.valueOf(values[1]) }.getOrDefault(PaperInput.BACK)
+        outputChoice = runCatching { OutputSide.valueOf(values[2]) }.getOrDefault(OutputSide.PRINTED_SIDE_UP)
+        backOrientation = runCatching { BackOrientation.valueOf(values[3]) }.getOrDefault(BackOrientation.RIGHT_WAY_UP)
+        backOrder = runCatching { PageOrder.valueOf(values[4]) }.getOrDefault(PageOrder.REVERSE)
+        profileName = name
+        prefs.edit().putString("activeProfile", name).putString("backOrder", backOrder.name).putString("backOrientation", backOrientation.name).apply()
+        calibrated = true
+        status = "Loaded printer profile: $name"
     }
 
     private fun saveCalibration() {
