@@ -13,12 +13,19 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import java.io.FileOutputStream
+import kotlin.math.ceil
 
-/** Creates a single-page, aspect-fit PDF from a selected local image. */
+/** Builds a multi-page photo PDF, placing the requested number of photos on each sheet. */
 class ImagePrintAdapter(
     private val context: Context,
-    private val imageUri: Uri
+    private val imageUris: List<Uri>,
+    private val pageWidthMils: Int,
+    private val pageHeightMils: Int,
+    private val photosPerSheet: Int,
+    private val marginMils: Int
 ) : PrintDocumentAdapter() {
+    private val pageCount = ceil(imageUris.size.toDouble() / photosPerSheet.coerceAtLeast(1)).toInt()
+
     override fun onLayout(
         oldAttributes: PrintAttributes?,
         newAttributes: PrintAttributes,
@@ -31,12 +38,24 @@ class ImagePrintAdapter(
             return
         }
         callback.onLayoutFinished(
-            PrintDocumentInfo.Builder("flipduplex-photo.pdf")
+            PrintDocumentInfo.Builder("flipduplex-photos.pdf")
                 .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-                .setPageCount(1)
+                .setPageCount(pageCount)
                 .build(),
-            true
+            oldAttributes != newAttributes
         )
+    }
+
+    private fun decodeSampled(uri: Uri): Bitmap {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IllegalStateException("Could not read an image.")
+        var sample = 1
+        while (bounds.outWidth / sample > 2400 || bounds.outHeight / sample > 2400) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: throw IllegalStateException("Unable to open a selected photo.")
     }
 
     override fun onWrite(
@@ -45,43 +64,57 @@ class ImagePrintAdapter(
         cancellationSignal: CancellationSignal,
         callback: WriteResultCallback
     ) {
-        if (pages.none { 0 in it.start..it.end }) {
+        val requested = (0 until pageCount).filter { page -> pages.any { page in it.start..it.end } }
+        if (requested.isEmpty()) {
             callback.onWriteFinished(emptyArray())
             return
         }
         val document = PdfDocument()
-        var bitmap: Bitmap? = null
+        val written = mutableListOf<PageRange>()
+        val bitmaps = mutableMapOf<Int, Bitmap>()
         try {
-            if (cancellationSignal.isCanceled) {
-                callback.onWriteCancelled()
-                return
+            val width = (pageWidthMils * 72f / 1000f).toInt().coerceAtLeast(1)
+            val height = (pageHeightMils * 72f / 1000f).toInt().coerceAtLeast(1)
+            val margin = (marginMils * 72f / 1000f).toInt()
+            val columns = if (photosPerSheet == 1) 1 else 2
+            val rows = when (photosPerSheet) { 1 -> 1; 2 -> 2; else -> 2 }
+            val cellWidth = (width - margin * 2) / columns
+            val cellHeight = (height - margin * 2) / rows
+            requested.forEach { pageIndex ->
+                if (cancellationSignal.isCanceled) {
+                    callback.onWriteCancelled()
+                    return
+                }
+                val page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageIndex + 1).create())
+                page.canvas.drawColor(android.graphics.Color.WHITE)
+                val start = pageIndex * photosPerSheet
+                for (slot in 0 until photosPerSheet) {
+                    val imageIndex = start + slot
+                    if (imageIndex >= imageUris.size) break
+                    val bitmap = bitmaps.getOrPut(imageIndex) { decodeSampled(imageUris[imageIndex]) }
+                    val col = if (photosPerSheet == 1) 0 else slot % columns
+                    val row = if (photosPerSheet == 1) 0 else slot / columns
+                    val left = margin + col * cellWidth
+                    val top = margin + row * cellHeight
+                    val scale = minOf(
+                        (cellWidth - margin / 2f).coerceAtLeast(1f) / bitmap.width,
+                        (cellHeight - margin / 2f).coerceAtLeast(1f) / bitmap.height
+                    )
+                    val drawWidth = (bitmap.width * scale).toInt().coerceAtLeast(1)
+                    val drawHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
+                    val x = left + (cellWidth - drawWidth) / 2
+                    val y = top + (cellHeight - drawHeight) / 2
+                    page.canvas.drawBitmap(bitmap, null, Rect(x, y, x + drawWidth, y + drawHeight), null)
+                }
+                document.finishPage(page)
+                written.add(PageRange(pageIndex, pageIndex))
             }
-            bitmap = context.contentResolver.openInputStream(imageUri)?.use {
-                BitmapFactory.decodeStream(it)
-            } ?: throw IllegalStateException("Unable to open the selected image.")
-            val pageWidth = 595
-            val pageHeight = 842
-            val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
-            val margin = 28
-            val availableWidth = pageWidth - margin * 2
-            val availableHeight = pageHeight - margin * 2
-            val scale = minOf(
-                availableWidth.toFloat() / bitmap.width.coerceAtLeast(1),
-                availableHeight.toFloat() / bitmap.height.coerceAtLeast(1)
-            )
-            val drawWidth = (bitmap.width * scale).toInt().coerceAtLeast(1)
-            val drawHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
-            val left = (pageWidth - drawWidth) / 2
-            val top = (pageHeight - drawHeight) / 2
-            page.canvas.drawColor(android.graphics.Color.WHITE)
-            page.canvas.drawBitmap(bitmap, null, Rect(left, top, left + drawWidth, top + drawHeight), null)
-            document.finishPage(page)
             FileOutputStream(destination.fileDescriptor).use { document.writeTo(it) }
-            callback.onWriteFinished(arrayOf(PageRange(0, 0)))
+            callback.onWriteFinished(written.toTypedArray())
         } catch (error: Exception) {
-            callback.onWriteFailed(error.message ?: "Unable to prepare photo for printing.")
+            callback.onWriteFailed(error.message ?: "Unable to prepare photos for printing.")
         } finally {
-            bitmap?.recycle()
+            bitmaps.values.forEach { it.recycle() }
             document.close()
         }
     }
