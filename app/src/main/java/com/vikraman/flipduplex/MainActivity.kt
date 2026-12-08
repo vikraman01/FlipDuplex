@@ -294,92 +294,181 @@ private fun FlipDuplexScreen(
     onBackOrder: (PageOrder) -> Unit,
     onCalibrate: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("FlipDuplex", style = MaterialTheme.typography.headlineLarge)
-        Text("Print on both sides", style = MaterialTheme.typography.titleLarge)
-        Text("Choose a PDF. Print the front sides, turn the paper stack, then print the backs.")
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Printer profiles", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(value = profileName, onValueChange = onProfileNameChange, label = { Text("Profile name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = onSaveProfile, modifier = Modifier.fillMaxWidth()) { Text("Save current printer profile") }
-                if (savedProfiles.isNotEmpty()) {
-                    Text("Saved profiles", style = MaterialTheme.typography.labelLarge)
-                    savedProfiles.forEach { name ->
-                        FilterChip(selected = name == profileName, onClick = { onSelectProfile(name) }, label = { Text(name) })
+    val navy = androidx.compose.ui.graphics.Color(0xFF142B4A)
+    val blue = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("FLIPDUPLEX", style = MaterialTheme.typography.labelLarge, color = blue)
+                Text("Print smarter.", style = MaterialTheme.typography.headlineMedium)
+                Text("Manual duplex made simple", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
+                Text("FD", Modifier.padding(horizontal = 15.dp, vertical = 12.dp), style = MaterialTheme.typography.titleLarge, color = navy)
+            }
+        }
+
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = navy),
+            shape = MaterialTheme.shapes.extraLarge
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("YOUR PRINTER", style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color(0xFFB9CBE2))
+                    Surface(
+                        color = if (calibrated) androidx.compose.ui.graphics.Color(0xFF245D50) else androidx.compose.ui.graphics.Color(0xFF72552C),
+                        shape = MaterialTheme.shapes.small
+                    ) {
+                        Text(if (calibrated) " READY " else " SETUP NEEDED ", Modifier.padding(6.dp), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
                     }
                 }
-                Text("Printer setup", style = MaterialTheme.typography.titleMedium)
-                Text(if (calibrated) "Calibration saved · back pages: ${backOrder.name.lowercase()}" else "Not calibrated yet. Complete the printer setup before your first duplex job.")
-                OutlinedButton(onClick = onCalibrate, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (calibrated) "Change printer setup" else "Set up printer")
+                Text(profileName, style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
+                Text(
+                    if (calibrated) "Back side order: ${backOrder.name.lowercase()} · Calibration saved"
+                    else "Complete a quick calibration to learn how your printer handles paper.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = androidx.compose.ui.graphics.Color(0xFFD5E0EE)
+                )
+                Button(onClick = onCalibrate, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (calibrated) "Review printer setup" else "Set up your printer")
                 }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1  Choose document", style = MaterialTheme.typography.titleMedium)
-                Button(onClick = onChoose, modifier = Modifier.fillMaxWidth()) { Text("Choose a PDF") }
-                if (pdfName != null) {
-                    Text(pdfName)
-                    Text("$pageCount pages")
+
+        SectionHeading("Printer profiles", "Save paper-feed settings for each printer")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = profileName, onValueChange = onProfileNameChange,
+                    label = { Text("Printer name") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = onSaveProfile, modifier = Modifier.fillMaxWidth()) { Text("Save current settings") }
+                if (savedProfiles.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        savedProfiles.forEach { name ->
+                            FilterChip(selected = name == profileName, onClick = { onSelectProfile(name) }, label = { Text(name) })
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionHeading("Choose what to print", "Select a document or a set of photos")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                        Text("PDF", Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Document printing", style = MaterialTheme.typography.titleMedium)
+                        Text(pdfName ?: "Choose a PDF file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (pageCount > 0) Text("$pageCount pages", style = MaterialTheme.typography.labelMedium, color = blue)
+                    }
+                }
+                Button(onClick = onChoose, modifier = Modifier.fillMaxWidth()) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
+                HorizontalDivider()
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
+                        Text("IMG", Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Photo printing", style = MaterialTheme.typography.titleMedium)
+                        Text(imageName ?: "Select multiple images", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 OutlinedButton(onClick = onChooseImage, modifier = Modifier.fillMaxWidth()) { Text("Choose photos") }
-                if (imageName != null) Text("Selected: $imageName")
-                Text("Paper size")
+                Text("PAPER SIZE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("A4", "A5", "4×6").forEach { size ->
                         FilterChip(selected = photoPaper == size, onClick = { onPhotoPaper(size) }, label = { Text(size) })
                     }
                 }
-                Text("Orientation")
+                Text("ORIENTATION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !photoLandscape, onClick = { onPhotoLandscape(false) }, label = { Text("Portrait") })
                     FilterChip(selected = photoLandscape, onClick = { onPhotoLandscape(true) }, label = { Text("Landscape") })
                 }
-                Text("Photos per sheet")
+                Text("PHOTOS PER SHEET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 4).forEach { count ->
                         FilterChip(selected = photosPerSheet == count, onClick = { onPhotosPerSheet(count) }, label = { Text("$count") })
                     }
                 }
-                Text("Margins: $photoMargin mm")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Margins", style = MaterialTheme.typography.bodyMedium)
+                    Text("$photoMargin mm", style = MaterialTheme.typography.labelLarge, color = blue)
+                }
                 Slider(value = photoMargin.toFloat(), onValueChange = { onPhotoMargin(it.toInt()) }, valueRange = 0f..15f, steps = 14)
                 Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) { Text("Print selected photos") }
             }
         }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("2  Print front sides", style = MaterialTheme.typography.titleMedium)
-                Text("Pages: ${DuplexPlan.displayPages(pageCount, PageSide.FRONT, PageOrder.NORMAL).joinToString()}")
+
+        SectionHeading("Manual duplex", "Print both sides using two simple passes")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("01", style = MaterialTheme.typography.headlineMedium, color = blue)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Print front sides", style = MaterialTheme.typography.titleMedium)
+                        Text("Print the first side of every sheet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text(
+                    if (pageCount > 0) "Pages: ${DuplexPlan.displayPages(pageCount, PageSide.FRONT, PageOrder.NORMAL).joinToString()}" else "Choose a PDF to see the page sequence.",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Button(onClick = onPrintFront, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) { Text("Print front sides") }
-            }
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("3  Turn the paper", style = MaterialTheme.typography.titleMedium)
-                Text("Output: ${if (paperExit == PaperExit.TOP) "top" else "front-bottom"}; printed side: ${if (outputSide == OutputSide.PRINTED_SIDE_UP) "up" else "down"}; input: ${if (paperInput == PaperInput.BACK) "rear" else "front"}.")
-                Text("Remove the complete stack, hold it together, turn it side-to-side while keeping the TOP edge as shown during calibration, then reload TOP edge first.")
-                Text("Back-page orientation: ${if (backOrientation == BackOrientation.UPSIDE_DOWN) "rotated 180° automatically" else "normal"}.")
-                Text("Back-side page order")
-                Row {
+                HorizontalDivider()
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("02", style = MaterialTheme.typography.headlineMedium, color = blue)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Turn and reload paper", style = MaterialTheme.typography.titleMedium)
+                        Text("Follow your saved printer instructions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text("Output: ${if (paperExit == PaperExit.TOP) "Top" else "Front"} · Printed side: ${if (outputSide == OutputSide.PRINTED_SIDE_UP) "Up" else "Down"} · Input: ${if (paperInput == PaperInput.BACK) "Rear" else "Front"}")
+                Text("Back pages: ${if (backOrientation == BackOrientation.UPSIDE_DOWN) "180° rotation enabled" else "Normal orientation"}", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Back-page order", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     FilterChip(selected = backOrder == PageOrder.NORMAL, onClick = { onBackOrder(PageOrder.NORMAL) }, label = { Text("Normal") })
                 }
                 Button(onClick = onPrintBack, enabled = pageCount > 1 && frontPassStarted, modifier = Modifier.fillMaxWidth()) { Text("Print back sides") }
+                if (!frontPassStarted) Text("Print the front sides first to enable the back-side pass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (history.isNotEmpty()) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Recent print jobs", style = MaterialTheme.typography.titleMedium)
-                    history.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Activity", style = MaterialTheme.typography.titleMedium)
+                Text(status, style = MaterialTheme.typography.bodyMedium)
+                if (history.isNotEmpty()) {
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    Text("Recent print submissions", style = MaterialTheme.typography.labelLarge)
+                    history.take(5).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text("History records jobs sent to Android's print service, not confirmed completed prints.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        Text(status, style = MaterialTheme.typography.bodyMedium)
-        Text("Documents stay on this device. Printing is handled by Android's installed print service.", style = MaterialTheme.typography.bodySmall)
+        Text("Files remain on this device. Printing is handled by Android's print service.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
