@@ -30,8 +30,12 @@ import com.vikraman.flipduplex.printing.PrinterTestPrintAdapter
 class MainActivity : ComponentActivity() {
     private var selectedPdf by mutableStateOf<Uri?>(null)
     private var pdfName by mutableStateOf<String?>(null)
-    private var selectedImage by mutableStateOf<Uri?>(null)
+    private val selectedImages = mutableStateListOf<Uri>()
     private var imageName by mutableStateOf<String?>(null)
+    private var photoPaper by mutableStateOf("A4")
+    private var photoLandscape by mutableStateOf(false)
+    private var photosPerSheet by mutableIntStateOf(1)
+    private var photoMargin by mutableIntStateOf(5)
     private val printHistory = mutableStateListOf<String>()
     private var pageCount by mutableIntStateOf(0)
     private var status by mutableStateOf("Choose a PDF to begin.")
@@ -51,12 +55,15 @@ class MainActivity : ComponentActivity() {
 
     private val prefs by lazy { getSharedPreferences("printer_profile", Context.MODE_PRIVATE) }
 
-    private val openImage = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            selectedImage = uri
-            imageName = uri.lastPathSegment ?: "Selected photo"
-            status = "Photo ready to print."
+    private val openImages = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            selectedImages.clear()
+            uris.forEach { uri ->
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                selectedImages.add(uri)
+            }
+            imageName = "${uris.size} photo(s) selected"
+            status = "${uris.size} photo(s) ready to print."
         }
     }
 
@@ -119,6 +126,10 @@ class MainActivity : ComponentActivity() {
                             outputSide = outputChoice,
                             backOrientation = backOrientation,
                             imageName = imageName,
+                            photoPaper = photoPaper,
+                            photoLandscape = photoLandscape,
+                            photosPerSheet = photosPerSheet,
+                            photoMargin = photoMargin,
                             history = printHistory.toList(),
                             profileName = profileName,
                             savedProfiles = savedProfiles.toList(),
@@ -126,7 +137,11 @@ class MainActivity : ComponentActivity() {
                             onSaveProfile = { savePrinterProfile() },
                             onSelectProfile = { loadPrinterProfile(it) },
                             onChoose = { openPdf.launch(arrayOf("application/pdf")) },
-                            onChooseImage = { openImage.launch(arrayOf("image/*")) },
+                            onChooseImage = { openImages.launch(arrayOf("image/*")) },
+                            onPhotoPaper = { photoPaper = it },
+                            onPhotoLandscape = { photoLandscape = it },
+                            onPhotosPerSheet = { photosPerSheet = it },
+                            onPhotoMargin = { photoMargin = it },
                             onPrintImage = { printSelectedImage() },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
@@ -140,11 +155,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun printSelectedImage() {
-        val uri = selectedImage ?: return
+        if (selectedImages.isEmpty()) return
+        val sizes = mapOf("A4" to (8270 to 11690), "A5" to (5830 to 8270), "4×6" to (4000 to 6000))
+        val base = sizes[photoPaper] ?: sizes.getValue("A4")
+        val width = if (photoLandscape) base.second else base.first
+        val height = if (photoLandscape) base.first else base.second
+        val attributes = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize("FLIPDUPLEX_$photoPaper", photoPaper, width, height))
+            .setResolution(PrintAttributes.Resolution("photo", "Photo", 300, 300))
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print("FlipDuplex photo", ImagePrintAdapter(this, uri), null)
-        addHistory("Photo · ${imageName ?: "Image"}")
-        status = "Photo print dialog opened."
+        manager.print("FlipDuplex photos", ImagePrintAdapter(this, selectedImages.toList(), width, height, photosPerSheet, photoMargin * 100), attributes)
+        addHistory("Photos · ${selectedImages.size} image(s)")
+        status = "Photo print dialog opened. Check paper size and orientation in the print screen."
     }
 
     private fun addHistory(entry: String) {
@@ -248,6 +272,10 @@ private fun FlipDuplexScreen(
     outputSide: OutputSide,
     backOrientation: BackOrientation,
     imageName: String?,
+    photoPaper: String,
+    photoLandscape: Boolean,
+    photosPerSheet: Int,
+    photoMargin: Int,
     history: List<String>,
     profileName: String,
     savedProfiles: List<String>,
@@ -256,6 +284,10 @@ private fun FlipDuplexScreen(
     onSelectProfile: (String) -> Unit,
     onChoose: () -> Unit,
     onChooseImage: () -> Unit,
+    onPhotoPaper: (String) -> Unit,
+    onPhotoLandscape: (Boolean) -> Unit,
+    onPhotosPerSheet: (Int) -> Unit,
+    onPhotoMargin: (Int) -> Unit,
     onPrintImage: () -> Unit,
     onPrintFront: () -> Unit,
     onPrintBack: () -> Unit,
@@ -292,11 +324,28 @@ private fun FlipDuplexScreen(
                     Text(pdfName)
                     Text("$pageCount pages")
                 }
-                OutlinedButton(onClick = onChooseImage, modifier = Modifier.fillMaxWidth()) { Text("Choose a photo") }
-                if (imageName != null) {
-                    Text("Selected photo: $imageName")
-                    Button(onClick = onPrintImage, modifier = Modifier.fillMaxWidth()) { Text("Print photo") }
+                OutlinedButton(onClick = onChooseImage, modifier = Modifier.fillMaxWidth()) { Text("Choose photos") }
+                if (imageName != null) Text("Selected: $imageName")
+                Text("Paper size")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("A4", "A5", "4×6").forEach { size ->
+                        FilterChip(selected = photoPaper == size, onClick = { onPhotoPaper(size) }, label = { Text(size) })
+                    }
                 }
+                Text("Orientation")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !photoLandscape, onClick = { onPhotoLandscape(false) }, label = { Text("Portrait") })
+                    FilterChip(selected = photoLandscape, onClick = { onPhotoLandscape(true) }, label = { Text("Landscape") })
+                }
+                Text("Photos per sheet")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 4).forEach { count ->
+                        FilterChip(selected = photosPerSheet == count, onClick = { onPhotosPerSheet(count) }, label = { Text("$count") })
+                    }
+                }
+                Text("Margins: $photoMargin mm")
+                Slider(value = photoMargin.toFloat(), onValueChange = { onPhotoMargin(it.toInt()) }, valueRange = 0f..15f, steps = 14)
+                Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) { Text("Print selected photos") }
             }
         }
         Card(Modifier.fillMaxWidth()) {
