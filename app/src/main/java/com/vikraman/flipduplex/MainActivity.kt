@@ -440,6 +440,9 @@ private fun FlipDuplexScreen(
 ) {
     val navy = androidx.compose.ui.graphics.Color(0xFF142B4A)
     val blue = MaterialTheme.colorScheme.primary
+    val bookletSheets = remember(pageRange, pageCount, bookletMode) {
+        if (bookletMode) buildBookletPreview(pageRange, pageCount) else emptyList()
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -611,6 +614,28 @@ private fun FlipDuplexScreen(
             )
         }
 
+        if (bookletMode) {
+            SectionHeading("Booklet preview", "Check the page pairs before printing")
+            if (pageCount <= 0) {
+                Text("Choose a PDF to preview its booklet layout.", style = MaterialTheme.typography.bodySmall)
+            } else if (bookletSheets.isEmpty()) {
+                Text("Enter a valid page range to see the booklet preview.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            } else {
+                Text("${bookletSheets.size} landscape sheet(s) · ${bookletSheets.size * 2} sides · blank pages shown where needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                bookletSheets.forEachIndexed { index, sheet ->
+                    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Sheet ${index + 1}", style = MaterialTheme.typography.titleSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BookletPreviewSide("FRONT", sheet.frontLeft, sheet.frontRight, Modifier.weight(1f))
+                                BookletPreviewSide("BACK", sheet.backLeft, sheet.backRight, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         SectionHeading("Ink-saving option", "Prepare a grayscale copy before printing")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             ListItem(
@@ -694,6 +719,75 @@ private fun FlipDuplexScreen(
             }
         }
         Text("Files remain on this device. Printing is handled by Android's print service.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+
+private data class BookletSheetPreview(
+    val frontLeft: Int?,
+    val frontRight: Int?,
+    val backLeft: Int?,
+    val backRight: Int?
+)
+
+private fun buildBookletPreview(pageRange: String, totalPages: Int): List<BookletSheetPreview> {
+    if (totalPages <= 0) return emptyList()
+    val selected = linkedSetOf<Int>()
+    try {
+        if (pageRange.isBlank() || pageRange.trim().equals("All pages", ignoreCase = true)) {
+            selected.addAll(1..totalPages)
+        } else {
+            pageRange.split(",").forEach { part ->
+                val token = part.trim()
+                if (token.isEmpty()) return emptyList()
+                if (token.contains("-")) {
+                    val bounds = token.split("-").map { it.trim().toInt() }
+                    if (bounds.size != 2 || bounds[0] < 1 || bounds[1] < bounds[0] || bounds[1] > totalPages) return emptyList()
+                    selected.addAll(bounds[0]..bounds[1])
+                } else {
+                    val page = token.toInt()
+                    if (page !in 1..totalPages) return emptyList()
+                    selected.add(page)
+                }
+            }
+        }
+    } catch (_: Exception) {
+        return emptyList()
+    }
+    if (selected.isEmpty()) return emptyList()
+    val pages = selected.sorted().toMutableList()
+    while (pages.size % 4 != 0) pages.add(-1)
+    return (0 until pages.size / 4).map { sheet ->
+        val base = sheet * 4
+        val last = pages.lastIndex
+        BookletSheetPreview(
+            frontLeft = pages[last - base].takeIf { it > 0 },
+            frontRight = pages[base].takeIf { it > 0 },
+            backLeft = pages[base + 1].takeIf { it > 0 },
+            backRight = pages[last - base - 1].takeIf { it > 0 }
+        )
+    }
+}
+
+@Composable
+private fun BookletPreviewSide(title: String, leftPage: Int?, rightPage: Int?, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(leftPage, rightPage).forEach { page ->
+                Surface(
+                    modifier = Modifier.weight(1f).height(76.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (page == null) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primaryContainer,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    Column(Modifier.fillMaxSize().padding(5.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        Text(if (page == null) "Blank" else "Page", style = MaterialTheme.typography.labelSmall)
+                        Text(page?.toString() ?: "—", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
     }
 }
 
