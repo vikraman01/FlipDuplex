@@ -246,7 +246,16 @@ private fun FlipDuplexScreen(
     paperInput: PaperInput,
     outputSide: OutputSide,
     backOrientation: BackOrientation,
+    imageName: String?,
+    history: List<String>,
+    profileName: String,
+    savedProfiles: List<String>,
+    onProfileNameChange: (String) -> Unit,
+    onSaveProfile: () -> Unit,
+    onSelectProfile: (String) -> Unit,
     onChoose: () -> Unit,
+    onChooseImage: () -> Unit,
+    onPrintImage: () -> Unit,
     onPrintFront: () -> Unit,
     onPrintBack: () -> Unit,
     onBackOrder: (PageOrder) -> Unit,
@@ -258,6 +267,15 @@ private fun FlipDuplexScreen(
         Text("Choose a PDF. Print the front sides, turn the paper stack, then print the backs.")
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Printer profiles", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(value = profileName, onValueChange = onProfileNameChange, label = { Text("Profile name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = onSaveProfile, modifier = Modifier.fillMaxWidth()) { Text("Save current printer profile") }
+                if (savedProfiles.isNotEmpty()) {
+                    Text("Saved profiles", style = MaterialTheme.typography.labelLarge)
+                    savedProfiles.forEach { name ->
+                        FilterChip(selected = name == profileName, onClick = { onSelectProfile(name) }, label = { Text(name) })
+                    }
+                }
                 Text("Printer setup", style = MaterialTheme.typography.titleMedium)
                 Text(if (calibrated) "Calibration saved · back pages: ${backOrder.name.lowercase()}" else "Not calibrated yet. Complete the printer setup before your first duplex job.")
                 OutlinedButton(onClick = onCalibrate, modifier = Modifier.fillMaxWidth()) {
@@ -272,6 +290,11 @@ private fun FlipDuplexScreen(
                 if (pdfName != null) {
                     Text(pdfName)
                     Text("$pageCount pages")
+                }
+                OutlinedButton(onClick = onChooseImage, modifier = Modifier.fillMaxWidth()) { Text("Choose a photo") }
+                if (imageName != null) {
+                    Text("Selected photo: $imageName")
+                    Button(onClick = onPrintImage, modifier = Modifier.fillMaxWidth()) { Text("Print photo") }
                 }
             }
         }
