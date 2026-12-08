@@ -141,8 +141,7 @@ class MainActivity : ComponentActivity() {
     private fun addHistory(entry: String) {
         printHistory.add(0, "${java.text.SimpleDateFormat("dd MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date())} · $entry")
         while (printHistory.size > 12) printHistory.removeAt(printHistory.lastIndex)
-        prefs.edit().putString("history", printHistory.joinToString("
-")).apply()
+        prefs.edit().putString("history", printHistory.joinToString("\n")).apply()
     }
 
     private fun printCalibrationPass(front: Boolean) {
