@@ -264,7 +264,15 @@ private fun FlipDuplexScreen(
                 Button(onClick = onPrintBack, enabled = pageCount > 1 && frontPassStarted, modifier = Modifier.fillMaxWidth()) { Text("Print back sides") }
             }
         }
-        if (history.isNotEmpty()) {\n            Card(Modifier.fillMaxWidth()) {\n                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n                    Text("Recent print history", style = MaterialTheme.typography.titleMedium)\n                    history.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }\n                }\n            }\n        }\n        Text(status, style = MaterialTheme.typography.bodyMedium)
+        if (history.isNotEmpty()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Recent print history", style = MaterialTheme.typography.titleMedium)
+                    history.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        }
+        Text(status, style = MaterialTheme.typography.bodyMedium)
         Text("Documents stay on this device. Printing is handled by Android's installed print service.", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -337,7 +345,9 @@ private fun CalibrationWizard(
                 Text("Instruction ${guideStep + 1} of 5", color = MaterialTheme.colorScheme.primary)
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        val motion = rememberInfiniteTransition(label = "paperFlip")\n                        val angle = motion.animateFloat(initialValue = -12f, targetValue = 12f, animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "paperAngle")\n                        Text("▤  ↻", modifier = Modifier.graphicsLayer { rotationZ = angle.value }, style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
+                        val motion = rememberInfiniteTransition(label = "paperFlip")
+                        val angle = motion.animateFloat(initialValue = -12f, targetValue = 12f, animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "paperAngle")
+                        Text("▤  ↻", modifier = Modifier.graphicsLayer { rotationZ = angle.value }, style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.primary)
                         Text(guide[guideStep], style = MaterialTheme.typography.titleMedium)
                         Text("Follow the direction shown for your printer's selected output and input trays.")
                     }
