@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
             .putString("output", outputChoice.name)
             .putString("backOrientation", backOrientation.name)
             .apply()
+        savePrinterProfile()
         calibrated = true
         wizardOpen = false
         status = "Printer setup saved. Run a small test print before an important document."
@@ -323,7 +324,7 @@ private fun FlipDuplexScreen(
         if (history.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Recent print history", style = MaterialTheme.typography.titleMedium)
+                    Text("Recent print jobs", style = MaterialTheme.typography.titleMedium)
                     history.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
