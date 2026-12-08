@@ -9,7 +9,10 @@ An open-source Android app for guided manual two-sided printing on printers with
 - Choose normal or reverse order for the back-side pass.
 - Five-stage printer setup wizard with a numbered two-sheet calibration test.
 - Guided paper removal, flipping and reloading instructions.
-- Save the observed paper-feed profile locally.
+- Save and switch between multiple named printer profiles locally.
+- Select and print a photo from the Android document picker (converted to a print-ready PDF).
+- Keep a local list of the 12 most recent print jobs.
+- Animated paper-turn guidance during calibration.
 - Apply calibrated 180-degree rotation to back-side pages when required.
 - Print through Android's system Print Framework.
 
