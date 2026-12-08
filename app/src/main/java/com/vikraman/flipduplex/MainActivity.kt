@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
                             "home" -> FlipLauncherScreen(
                                 onPrint = { currentPage = "print" },
                                 onOpenFile = { currentPage = "print"; openPdf.launch(arrayOf("application/pdf")) },
+                                onChoosePhotos = { currentPage = "print"; openImages.launch(arrayOf("image/*")) },
                                 onHistory = { currentPage = "history" },
                                 onSettings = { currentPage = "settings" },
                                 onAbout = { currentPage = "about" }
@@ -506,6 +507,7 @@ private fun FlipDuplexScreen(
 private fun FlipLauncherScreen(
     onPrint: () -> Unit,
     onOpenFile: () -> Unit,
+    onChoosePhotos: () -> Unit,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit
@@ -610,7 +612,7 @@ private fun FlipLauncherScreen(
                 Text("▤   Choose a file", style = MaterialTheme.typography.titleLarge)
             }
             OutlinedButton(
-                onClick = onPrint,
+                onClick = onChoosePhotos,
                 modifier = Modifier.fillMaxWidth().height(66.dp),
                 shape = MaterialTheme.shapes.extraLarge
             ) {
