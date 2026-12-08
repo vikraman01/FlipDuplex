@@ -346,7 +346,22 @@ class MainActivity : ComponentActivity() {
             status = "Invalid page range. Use formats like 1-5, 8, 10-12."
             return
         }
-        val pages = DuplexPlan.pages(pageCount, side, order).filter { it + 1 in allowedPages }
+        val pages = if (bookletMode) {
+            val chosen = allowedPages.sorted().map { it - 1 }.toMutableList()
+            while (chosen.size % 4 != 0) chosen.add(-1)
+            val imposed = mutableListOf<Int>()
+            for (sheet in 0 until chosen.size / 4) {
+                val base = sheet * 4
+                if (side == PageSide.FRONT) {
+                    imposed.add(chosen[chosen.lastIndex - base])
+                    imposed.add(chosen[base])
+                } else {
+                    imposed.add(chosen[base + 1])
+                    imposed.add(chosen[chosen.lastIndex - base - 1])
+                }
+            }
+            imposed
+        } else DuplexPlan.pages(pageCount, side, order).filter { it + 1 in allowedPages }
         if (pages.isEmpty()) {
             status = "There are no pages in this pass."
             return
