@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private var pageCount by mutableIntStateOf(0)
     private var pageRange by mutableStateOf("All pages")
     private var pdfPagesPerSheet by mutableIntStateOf(1)
+    private var grayscalePdf by mutableStateOf(false)
     private val pageThumbnails = mutableStateListOf<Pair<Int, Bitmap>>()
     private val selectedPreviewPages = mutableStateListOf<Int>()
     private var status by mutableStateOf("Choose a PDF to begin.")
@@ -185,6 +186,8 @@ class MainActivity : ComponentActivity() {
                             pageCount = pageCount,
                             pageRange = pageRange,
                             pdfPagesPerSheet = pdfPagesPerSheet,
+                            grayscalePdf = grayscalePdf,
+                            onGrayscalePdf = { grayscalePdf = it },
                             onPdfPagesPerSheet = { pdfPagesPerSheet = it },
                             pageThumbnails = pageThumbnails.toList(),
                             selectedPreviewPages = selectedPreviewPages.toSet(),
@@ -353,7 +356,8 @@ class MainActivity : ComponentActivity() {
                 uri,
                 pages,
                 rotatePages180 = side == PageSide.BACK && prefs.getString("backOrientation", "RIGHT_WAY_UP") == "UPSIDE_DOWN",
-                pagesPerSheet = pdfPagesPerSheet
+                pagesPerSheet = pdfPagesPerSheet,
+                grayscale = grayscalePdf
             ),
             null
         )
@@ -375,6 +379,8 @@ private fun FlipDuplexScreen(
     pageRange: String,
     pdfPagesPerSheet: Int,
     onPdfPagesPerSheet: (Int) -> Unit,
+    grayscalePdf: Boolean,
+    onGrayscalePdf: (Boolean) -> Unit,
     pageThumbnails: List<Pair<Int, Bitmap>>,
     selectedPreviewPages: Set<Int>,
     onTogglePreviewPage: (Int) -> Unit,
@@ -568,6 +574,15 @@ private fun FlipDuplexScreen(
                 Text(when (pdfPagesPerSheet) { 1 -> "One PDF page per sheet."; 2 -> "Two pages side by side on each sheet."; else -> "Four pages in a 2 × 2 grid on each sheet." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (pdfPagesPerSheet > 1) Text("Pages are reduced to fit. Check the print preview before printing small text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+
+        SectionHeading("Ink-saving option", "Prepare a grayscale copy before printing")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            ListItem(
+                headlineContent = { Text("Grayscale printing") },
+                supportingContent = { Text("Convert PDF pages to black and white. This may reduce colour-ink use; actual ink savings depend on printer settings.") },
+                trailingContent = { Switch(checked = grayscalePdf, onCheckedChange = onGrayscalePdf) }
+            )
         }
 
         SectionHeading("Pages to print", "Choose all pages or enter specific page numbers")
