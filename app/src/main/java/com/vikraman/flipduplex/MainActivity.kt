@@ -89,6 +89,10 @@ class MainActivity : ComponentActivity() {
                             backOrder = backOrder,
                             frontPassStarted = frontPassStarted,
                             calibrated = calibrated,
+                            paperExit = exitChoice,
+                            paperInput = inputChoice,
+                            outputSide = outputChoice,
+                            backOrientation = backOrientation,
                             onChoose = { openPdf.launch(arrayOf("application/pdf")) },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
@@ -164,6 +168,10 @@ private fun FlipDuplexScreen(
     backOrder: PageOrder,
     frontPassStarted: Boolean,
     calibrated: Boolean,
+    paperExit: PaperExit,
+    paperInput: PaperInput,
+    outputSide: OutputSide,
+    backOrientation: BackOrientation,
     onChoose: () -> Unit,
     onPrintFront: () -> Unit,
     onPrintBack: () -> Unit,
@@ -203,7 +211,9 @@ private fun FlipDuplexScreen(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("3  Turn the paper", style = MaterialTheme.typography.titleMedium)
-                Text("Use the paper handling instructions shown during printer setup. Keep the complete stack together.")
+                Text("Output: ${if (paperExit == PaperExit.TOP) "top" else "front-bottom"}; printed side: ${if (outputSide == OutputSide.PRINTED_SIDE_UP) "up" else "down"}; input: ${if (paperInput == PaperInput.BACK) "rear" else "front"}.")
+                Text("Remove the complete stack, hold it together, turn it side-to-side while keeping the TOP edge as shown during calibration, then reload TOP edge first.")
+                Text("Back-page orientation: ${if (backOrientation == BackOrientation.UPSIDE_DOWN) "rotated 180° automatically" else "normal"}.")
                 Text("Back-side page order")
                 Row {
                     FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
