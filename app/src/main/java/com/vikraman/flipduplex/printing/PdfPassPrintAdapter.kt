@@ -24,9 +24,10 @@ class PdfPassPrintAdapter(
     private val sourcePages: List<Int>,
     private val rotatePages180: Boolean = false,
     private val pagesPerSheet: Int = 1,
-    private val grayscale: Boolean = false
+    private val grayscale: Boolean = false,
+    private val booklet: Boolean = false
 ) : PrintDocumentAdapter() {
-    private val slotsPerSheet = pagesPerSheet.coerceIn(1, 4)
+    private val slotsPerSheet = if (booklet) 2 else pagesPerSheet.coerceIn(1, 4)
     private val outputPageCount = kotlin.math.ceil(sourcePages.size.toDouble() / slotsPerSheet).toInt()
     override fun onLayout(
         oldAttributes: PrintAttributes?,
@@ -62,8 +63,9 @@ class PdfPassPrintAdapter(
             context.contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
                     val first = renderer.openPage(sourcePages.first())
-                    val sheetWidth = first.width.coerceAtLeast(1)
+                    val pageWidth = first.width.coerceAtLeast(1)
                     val sheetHeight = first.height.coerceAtLeast(1)
+                    val sheetWidth = if (booklet) pageWidth * 2 else pageWidth
                     first.close()
                     val columns = if (slotsPerSheet == 1) 1 else 2
                     val rows = if (slotsPerSheet <= 2) 1 else 2
@@ -78,7 +80,9 @@ class PdfPassPrintAdapter(
                         for (slot in 0 until slotsPerSheet) {
                             val sourceIndex = outputIndex * slotsPerSheet + slot
                             if (sourceIndex >= sourcePages.size) break
-                            renderer.openPage(sourcePages[sourceIndex]).use { page ->
+                            val sourcePage = sourcePages[sourceIndex]
+                            if (sourcePage < 0) continue
+                            renderer.openPage(sourcePage).use { page ->
                                 val w = page.width.coerceAtLeast(1)
                                 val h = page.height.coerceAtLeast(1)
                                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
