@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                         pageCount = pageCount,
                         status = status,
                         backOrder = backOrder,
+                        frontPassStarted = frontPassStarted,
                         onChoose = { openPdf.launch(arrayOf("application/pdf")) },
                         onPrintFront = { printPass(PageSide.FRONT) },
                         onPrintBack = { printPass(PageSide.BACK) },
@@ -91,6 +92,7 @@ private fun FlipDuplexScreen(
     pageCount: Int,
     status: String,
     backOrder: PageOrder,
+    frontPassStarted: Boolean,
     onChoose: () -> Unit,
     onPrintFront: () -> Unit,
     onPrintBack: () -> Unit,
@@ -142,7 +144,7 @@ private fun FlipDuplexScreen(
                 }
                 Button(
                     onClick = onPrintBack,
-                    enabled = pageCount > 1,
+                    enabled = pageCount > 1 && frontPassStarted,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("Print back sides") }
             }
