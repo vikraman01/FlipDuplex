@@ -589,17 +589,26 @@ private fun FlipDuplexScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 4).forEach { count ->
-                        FilterChip(selected = pdfPagesPerSheet == count, onClick = { onPdfPagesPerSheet(count) }, label = { Text(if (count == 1) "1 page" else "$count pages") })
+                        FilterChip(selected = pdfPagesPerSheet == count, onClick = { onPdfPagesPerSheet(count) }, enabled = !bookletMode, label = { Text(if (count == 1) "1 page" else "$count pages") })
                     }
                 }
-                Text(when (pdfPagesPerSheet) { 1 -> "One PDF page per sheet."; 2 -> "Two pages side by side on each sheet."; else -> "Four pages in a 2 × 2 grid on each sheet." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (pdfPagesPerSheet > 1) Text("Pages are reduced to fit. Check the print preview before printing small text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    if (bookletMode) "Booklet mode controls the layout: two portrait pages are placed side by side on landscape sheets."
+                    else when (pdfPagesPerSheet) { 1 -> "One PDF page per sheet."; 2 -> "Two pages side by side on each sheet."; else -> "Four pages in a 2 × 2 grid on each sheet." },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!bookletMode && pdfPagesPerSheet > 1) Text("Pages are reduced to fit. Check the print preview before printing small text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
         SectionHeading("Booklet printing", "Arrange pages for folding")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            ListItem(headlineContent = { Text("Booklet layout") }, supportingContent = { Text("Impose two portrait pages side by side on landscape sheets for folding.") }, trailingContent = { Switch(checked = bookletMode, onCheckedChange = onBookletMode) })
+            ListItem(
+                headlineContent = { Text("Booklet layout") },
+                supportingContent = { Text("Pages are automatically reordered for folding. If the selected page count is not divisible by four, blank pages are added at the end.") },
+                trailingContent = { Switch(checked = bookletMode, onCheckedChange = onBookletMode) }
+            )
         }
 
         SectionHeading("Ink-saving option", "Prepare a grayscale copy before printing")
