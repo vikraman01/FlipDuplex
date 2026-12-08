@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var backOrientation by mutableStateOf(BackOrientation.RIGHT_WAY_UP)
     private var backTestNumber by mutableIntStateOf(4)
     private var calibrated by mutableStateOf(false)
+    private var currentPage by mutableStateOf("home")
     private var profileName by mutableStateOf("My printer")
     private val savedProfiles = mutableStateListOf<String>()
 
@@ -115,7 +116,39 @@ class MainActivity : ComponentActivity() {
                             onClose = { wizardOpen = false }
                         )
                     } else {
-                        FlipDuplexScreen(
+                        when (currentPage) {
+                            "home" -> FlipLauncherScreen(
+                                onPrint = { currentPage = "print" },
+                                onOpenFile = { currentPage = "print"; openPdf.launch(arrayOf("application/pdf")) },
+                                onHistory = { currentPage = "history" },
+                                onSettings = { currentPage = "settings" },
+                                onAbout = { currentPage = "about" }
+                            )
+                            "history" -> SimpleFlipPage("History", onBack = { currentPage = "home" }) {
+                                if (printHistory.isEmpty()) Text("No print jobs yet.")
+                                else {
+                                    printHistory.forEach { entry ->
+                                        ListItem(headlineContent = { Text(entry) }, leadingContent = { Text("◷") })
+                                        HorizontalDivider()
+                                    }
+                                    Text("History records jobs submitted to Android's print service, not confirmed completed prints.", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            "settings" -> SimpleFlipPage("Settings", onBack = { currentPage = "home" }) {
+                                ListItem(headlineContent = { Text("Active printer") }, supportingContent = { Text(profileName) })
+                                ListItem(headlineContent = { Text("Printer calibration") }, supportingContent = { Text(if (calibrated) "Setup saved" else "Setup required") })
+                                Button(onClick = { wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
+                                Text("Manage printer profiles and paper-feed preferences from the Print screen.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            "about" -> SimpleFlipPage("About", onBack = { currentPage = "home" }) {
+                                Text("FlipPrint", style = MaterialTheme.typography.headlineSmall)
+                                Text("Print on both sides using a simple manual-duplex workflow.")
+                                HorizontalDivider()
+                                Text("Files stay on this phone. No account, no ads.")
+                                Text("Printing is handled by Android's print service. FlipPrint guides paper handling; it does not control the printer directly.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            else -> FlipDuplexScreen(
+                            onHome = { currentPage = "home" },
                             pdfName = pdfName,
                             pageCount = pageCount,
                             status = status,
@@ -149,6 +182,7 @@ class MainActivity : ComponentActivity() {
                             onBackOrder = { backOrder = it },
                             onCalibrate = { wizardStep = 0; guideStep = 0; wizardOpen = true }
                         )
+                        }
                     }
                 }
             }
@@ -262,6 +296,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun FlipDuplexScreen(
+    onHome: () -> Unit,
     pdfName: String?,
     pageCount: Int,
     status: String,
@@ -301,6 +336,7 @@ private fun FlipDuplexScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        TextButton(onClick = onHome) { Text("←  Home") }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("FLIPDUPLEX", style = MaterialTheme.typography.labelLarge, color = blue)
@@ -462,6 +498,76 @@ private fun FlipDuplexScreen(
             }
         }
         Text("Files remain on this device. Printing is handled by Android's print service.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun FlipLauncherScreen(
+    onPrint: () -> Unit,
+    onOpenFile: () -> Unit,
+    onHistory: () -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit
+) {
+    val ink = androidx.compose.ui.graphics.Color(0xFF414650)
+    val blue = androidx.compose.ui.graphics.Color(0xFF2456A6)
+    Column(
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFF2F3F9)).padding(horizontal = 22.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(bottom = 30.dp, top = 14.dp)) {
+            Surface(color = blue, shape = MaterialTheme.shapes.extraLarge) {
+                Box(Modifier.size(82.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text("▤", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.displaySmall)
+                }
+            }
+            Spacer(Modifier.width(22.dp))
+            Column {
+                Text("FlipPrint", style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color(0xFF17191E))
+                Text("Print on both sides", style = MaterialTheme.typography.titleMedium, color = ink)
+            }
+        }
+        LauncherRow("▣", "Print", selected = true, onClick = onPrint)
+        LauncherRow("▰", "Open a file", onClick = onOpenFile)
+        LauncherRow("◴", "History", onClick = onHistory)
+        HorizontalDivider(Modifier.padding(top = 22.dp, bottom = 22.dp), color = androidx.compose.ui.graphics.Color(0xFFC8CAD2))
+        LauncherRow("⚙", "Settings", onClick = onSettings)
+        LauncherRow("●", "About", onClick = onAbout)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("▣", color = ink)
+            Spacer(Modifier.width(12.dp))
+            Text("Files stay on this phone. No account, no ads.", color = ink, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun LauncherRow(icon: String, label: String, selected: Boolean = false, onClick: () -> Unit) {
+    val ink = androidx.compose.ui.graphics.Color(0xFF414650)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).height(76.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = if (selected) androidx.compose.ui.graphics.Color(0xFFDCE6FA) else androidx.compose.ui.graphics.Color.Transparent
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 30.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(icon, style = MaterialTheme.typography.headlineSmall, color = if (selected) androidx.compose.ui.graphics.Color(0xFF142B4A) else ink)
+            Spacer(Modifier.width(24.dp))
+            Text(label, style = MaterialTheme.typography.titleLarge, color = if (selected) androidx.compose.ui.graphics.Color(0xFF142B4A) else ink)
+        }
+    }
+}
+
+@Composable
+private fun SimpleFlipPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        TextButton(onClick = onBack) { Text("←  Home") }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        content()
     }
 }
 
