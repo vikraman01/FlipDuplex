@@ -3,6 +3,9 @@ package com.vikraman.flipduplex.printing
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -20,7 +23,8 @@ class PdfPassPrintAdapter(
     private val source: Uri,
     private val sourcePages: List<Int>,
     private val rotatePages180: Boolean = false,
-    private val pagesPerSheet: Int = 1
+    private val pagesPerSheet: Int = 1,
+    private val grayscale: Boolean = false
 ) : PrintDocumentAdapter() {
     private val slotsPerSheet = pagesPerSheet.coerceIn(1, 4)
     private val outputPageCount = kotlin.math.ceil(sourcePages.size.toDouble() / slotsPerSheet).toInt()
@@ -51,6 +55,9 @@ class PdfPassPrintAdapter(
         val requested = (0 until outputPageCount).filter { index -> pages.any { index in it.start..it.end } }
         if (requested.isEmpty()) { callback.onWriteFinished(emptyArray()); return }
         val document = PdfDocument()
+        val bitmapPaint = Paint().apply {
+            if (grayscale) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+        }
         try {
             context.contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
@@ -85,7 +92,7 @@ class PdfPassPrintAdapter(
                                 val dh = (h * scale).toInt().coerceAtLeast(1)
                                 val left = col * cellWidth + (cellWidth - dw) / 2
                                 val top = row * cellHeight + (cellHeight - dh) / 2
-                                output.canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), null)
+                                output.canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), bitmapPaint)
                                 bitmap.recycle()
                             }
                         }
