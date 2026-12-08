@@ -172,8 +172,12 @@ class MainActivity : ComponentActivity() {
                                 ListItem(headlineContent = { Text("Active printer") }, supportingContent = { Text(profileName) })
                                 ListItem(headlineContent = { Text("Printer calibration") }, supportingContent = { Text(if (calibrated) "Setup saved" else "Setup required") })
                                 Button(onClick = { wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
+                                Spacer(Modifier.height(10.dp))
+                                Button(onClick = { currentPage = "network" }, modifier = Modifier.fillMaxWidth()) { Text("Connect to Wi-Fi printer") }
+                                Text("Direct IPP connection is experimental. Android Print Service remains available as a fallback.", style = MaterialTheme.typography.bodySmall)
                                 Text("Manage printer profiles and paper-feed preferences from the Print screen.", style = MaterialTheme.typography.bodySmall)
                             }
+                            "network" -> NetworkPrinterScreen(onBack = { currentPage = "settings" })
                             "about" -> SimpleFlipPage("About", onBack = { currentPage = "home" }) {
                                 Text("FlipPrint", style = MaterialTheme.typography.headlineSmall)
                                 Text("Print on both sides using a simple manual-duplex workflow.")
@@ -1072,5 +1076,89 @@ private fun ChoiceCard(title: String, subtitle: String, selected: Boolean, onCli
             Text(if (selected) "✓  $title" else title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+
+@Composable
+private fun NetworkPrinterScreen(onBack: () -> Unit) {
+    var host by remember { mutableStateOf("192.168.1.100") }
+    var port by remember { mutableStateOf("631") }
+    var path by remember { mutableStateOf("/ipp/print") }
+    var probing by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Enter the printer's Wi-Fi IP address, then check its IPP capabilities.") }
+    var result by remember { mutableStateOf<com.vikraman.flipduplex.printing.IppProbeResult?>(null) }
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFFAFAFC))
+            .verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("← Settings") }
+            Text("Wi-Fi printer", style = MaterialTheme.typography.headlineSmall)
+        }
+        Text("IPP capability check", style = MaterialTheme.typography.titleMedium)
+        Text("This sends a read-only Get-Printer-Attributes request. It does not print or change printer settings.")
+        OutlinedTextField(value = host, onValueChange = { host = it.trim(); result = null },
+            label = { Text("Printer IP address / host") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = port, onValueChange = { port = it.filter(Char::isDigit); result = null },
+            label = { Text("IPP port") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = path, onValueChange = { path = it; result = null },
+            label = { Text("IPP resource path") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Button(
+            onClick = {
+                val parsedPort = port.toIntOrNull()
+                if (parsedPort == null) {
+                    message = "Enter a valid port number."
+                } else {
+                    probing = true
+                    result = null
+                    message = "Checking printer…"
+                    scope.launch {
+                        try {
+                            val checked = com.vikraman.flipduplex.printing.IppCapabilityProbe.probe(host, parsedPort, path)
+                            result = checked
+                            message = if (checked.ippStatus == 0) "IPP responded successfully. Review the capabilities below."
+                                else "Printer replied with IPP status 0x" + checked.ippStatus.toString(16) + ". The device may require a different resource path."
+                        } catch (error: Exception) {
+                            message = error.message ?: "Could not connect to the printer."
+                        } finally {
+                            probing = false
+                        }
+                    }
+                }
+            },
+            enabled = !probing && host.isNotBlank() && path.startsWith("/"),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(if (probing) "Checking…" else "Check printer capabilities") }
+        Text(message, style = MaterialTheme.typography.bodyMedium)
+        result?.let { checked ->
+            HorizontalDivider()
+            Text("HTTP " + checked.httpStatus + " · IPP status 0x" + checked.ippStatus.toString(16), style = MaterialTheme.typography.titleSmall)
+            val labels = linkedMapOf(
+                "printer-name" to "Printer name",
+                "printer-state" to "Printer state",
+                "printer-state-reasons" to "State details",
+                "document-format-supported" to "Accepted document formats",
+                "media-supported" to "Paper sizes",
+                "printer-resolution-supported" to "Resolutions",
+                "sides-supported" to "Duplex modes",
+                "print-color-mode-supported" to "Colour modes",
+                "copies-supported" to "Copies",
+                "urf-supported" to "Apple Raster support",
+                "pwg-raster-document-type-supported" to "PWG Raster formats"
+            )
+            labels.forEach { (key, label) ->
+                val values = checked.attributes[key]
+                if (!values.isNullOrEmpty()) {
+                    ListItem(headlineContent = { Text(label) }, supportingContent = { Text(values.joinToString(", ")) })
+                    HorizontalDivider()
+                }
+            }
+            if (checked.attributes.isEmpty()) Text("No capability attributes were returned.")
+        }
+        Text("For Epson L3250, use the printer's IP address from its network status sheet or router. If this path fails, try the printer's documented IPP path; the correct path varies by device.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
     }
 }
