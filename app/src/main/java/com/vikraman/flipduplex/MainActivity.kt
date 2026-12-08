@@ -166,7 +166,7 @@ class MainActivity : ComponentActivity() {
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print("FlipDuplex photos", ImagePrintAdapter(this, selectedImages.toList(), width, height, photosPerSheet, photoMargin * 100), attributes)
+        manager.print("FlipDuplex photos", ImagePrintAdapter(this, selectedImages.toList(), width, height, photosPerSheet, (photoMargin * 39.37f).toInt()), attributes)
         addHistory("Photos · ${selectedImages.size} image(s)")
         status = "Photo print dialog opened. Check paper size and orientation in the print screen."
     }
