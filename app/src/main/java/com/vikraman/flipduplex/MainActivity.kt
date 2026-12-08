@@ -139,7 +139,12 @@ class MainActivity : ComponentActivity() {
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         manager.print(
             "FlipDuplex - ${side.name.lowercase()} sides",
-            PdfPassPrintAdapter(this, uri, pages),
+            PdfPassPrintAdapter(
+                this,
+                uri,
+                pages,
+                rotatePages180 = side == PageSide.BACK && prefs.getString("backOrientation", "RIGHT_WAY_UP") == "UPSIDE_DOWN"
+            ),
             null
         )
         if (side == PageSide.FRONT) {
@@ -236,11 +241,11 @@ private fun CalibrationWizard(
     onClose: () -> Unit
 ) {
     val guide = listOf(
-        "The printed sheets are in the output tray. The text is on top and the TOP edge is toward you.",
+        "The printed sheets are in the ${if (exit == PaperExit.TOP) "top output" else "front output"} tray. The printed side is ${if (output == OutputSide.PRINTED_SIDE_UP) "facing up" else "facing down"}. Keep the TOP edge toward you.",
         "Take all the printed sheets together. Do not change their order.",
         "Hold the stack upright with the TOP edge at the bottom.",
         "Turn the stack over from side to side. Keep the TOP edge at the bottom.",
-        "Put the stack into the paper tray, TOP edge first."
+        "Put the stack into the ${if (input == PaperInput.BACK) "rear" else "front"} paper tray, TOP edge first."
     )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
