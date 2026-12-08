@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private var photoMargin by mutableIntStateOf(5)
     private val printHistory = mutableStateListOf<String>()
     private var pageCount by mutableIntStateOf(0)
+    private var pageRange by mutableStateOf("All pages")
     private var status by mutableStateOf("Choose a PDF to begin.")
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
@@ -153,6 +154,8 @@ class MainActivity : ComponentActivity() {
                             onHome = { currentPage = "home" },
                             pdfName = pdfName,
                             pageCount = pageCount,
+                            pageRange = pageRange,
+                            onPageRangeChange = { pageRange = it },
                             status = status,
                             backOrder = backOrder,
                             frontPassStarted = frontPassStarted,
@@ -266,11 +269,37 @@ class MainActivity : ComponentActivity() {
         status = "Printer setup saved. Run a small test print before an important document."
     }
 
+    private fun parsePageRange(input: String, totalPages: Int): Set<Int>? {
+        if (input.isBlank() || input.trim().equals("All pages", ignoreCase = true)) return (1..totalPages).toSet()
+        val result = linkedSetOf<Int>()
+        return try {
+            input.split(",").forEach { part ->
+                val token = part.trim()
+                if (token.isEmpty()) return null
+                if (token.contains("-")) {
+                    val bounds = token.split("-").map { it.trim().toInt() }
+                    if (bounds.size != 2 || bounds[0] < 1 || bounds[1] < bounds[0] || bounds[1] > totalPages) return null
+                    result.addAll(bounds[0]..bounds[1])
+                } else {
+                    val page = token.toInt()
+                    if (page !in 1..totalPages) return null
+                    result.add(page)
+                }
+            }
+            result.takeIf { it.isNotEmpty() }
+        } catch (_: Exception) { null }
+    }
+
     private fun printPass(side: PageSide) {
         val uri = selectedPdf ?: return
         if (pageCount <= 0) return
         val order = if (side == PageSide.FRONT) PageOrder.NORMAL else backOrder
-        val pages = DuplexPlan.pages(pageCount, side, order)
+        val allowedPages = parsePageRange(pageRange, pageCount)
+        if (allowedPages == null) {
+            status = "Invalid page range. Use formats like 1-5, 8, 10-12."
+            return
+        }
+        val pages = DuplexPlan.pages(pageCount, side, order).filter { it + 1 in allowedPages }
         if (pages.isEmpty()) {
             status = "There are no pages in this pass."
             return
@@ -301,6 +330,8 @@ private fun FlipDuplexScreen(
     onHome: () -> Unit,
     pdfName: String?,
     pageCount: Int,
+    pageRange: String,
+    onPageRangeChange: (String) -> Unit,
     status: String,
     backOrder: PageOrder,
     frontPassStarted: Boolean,
@@ -446,6 +477,29 @@ private fun FlipDuplexScreen(
                 }
                 Slider(value = photoMargin.toFloat(), onValueChange = { onPhotoMargin(it.toInt()) }, valueRange = 0f..15f, steps = 14)
                 Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) { Text("Print selected photos") }
+            }
+        }
+
+        SectionHeading("Pages to print", "Choose all pages or enter specific page numbers")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = pageRange,
+                    onValueChange = onPageRangeChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Page range") },
+                    placeholder = { Text("All pages or 1-5, 8, 10-12") },
+                    supportingText = { Text("Use commas for separate pages and hyphens for ranges. Example: 1-5, 8, 10-12.") },
+                    singleLine = true,
+                    enabled = pageCount > 0
+                )
+                Text(
+                    if (pageCount > 0) "Document has $pageCount pages. The range is checked when you start printing."
+                    else "Choose a PDF to enable page selection.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = { onPageRangeChange("All pages") }, enabled = pageCount > 0) { Text("Select all pages") }
             }
         }
 
