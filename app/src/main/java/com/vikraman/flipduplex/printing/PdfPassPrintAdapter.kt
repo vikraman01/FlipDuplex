@@ -18,7 +18,8 @@ import java.io.FileOutputStream
 class PdfPassPrintAdapter(
     private val context: Context,
     private val source: Uri,
-    private val sourcePages: List<Int>
+    private val sourcePages: List<Int>,
+    private val rotatePages180: Boolean = false
 ) : PrintDocumentAdapter() {
     override fun onLayout(
         oldAttributes: PrintAttributes?,
@@ -61,7 +62,10 @@ class PdfPassPrintAdapter(
                             val height = page.height.coerceAtLeast(1)
                             val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                             bitmap.eraseColor(android.graphics.Color.WHITE)
-                            page.render(bitmap, null, Matrix(), PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                            val transform = Matrix().apply {
+                                if (rotatePages180) postRotate(180f, width / 2f, height / 2f)
+                            }
+                            page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                             val pageInfo = PdfDocument.PageInfo.Builder(width, height, outputIndex + 1).create()
                             val outputPage = document.startPage(pageInfo)
                             outputPage.canvas.drawBitmap(bitmap, 0f, 0f, null)
