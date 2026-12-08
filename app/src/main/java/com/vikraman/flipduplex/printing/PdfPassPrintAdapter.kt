@@ -19,8 +19,11 @@ class PdfPassPrintAdapter(
     private val context: Context,
     private val source: Uri,
     private val sourcePages: List<Int>,
-    private val rotatePages180: Boolean = false
+    private val rotatePages180: Boolean = false,
+    private val pagesPerSheet: Int = 1
 ) : PrintDocumentAdapter() {
+    private val slotsPerSheet = pagesPerSheet.coerceIn(1, 4)
+    private val outputPageCount = kotlin.math.ceil(sourcePages.size.toDouble() / slotsPerSheet).toInt()
     override fun onLayout(
         oldAttributes: PrintAttributes?,
         newAttributes: PrintAttributes,
@@ -34,7 +37,7 @@ class PdfPassPrintAdapter(
         }
         val info = PrintDocumentInfo.Builder("flipduplex-pass.pdf")
             .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
-            .setPageCount(sourcePages.size)
+            .setPageCount(outputPageCount)
             .build()
         callback.onLayoutFinished(info, true)
     }
@@ -45,43 +48,57 @@ class PdfPassPrintAdapter(
         cancellationSignal: CancellationSignal,
         callback: WriteResultCallback
     ) {
+        val requested = (0 until outputPageCount).filter { index -> pages.any { index in it.start..it.end } }
+        if (requested.isEmpty()) { callback.onWriteFinished(emptyArray()); return }
         val document = PdfDocument()
         try {
             context.contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
-                    val requested = sourcePages.indices.filter { index ->
-                        pages.any { index in it.start..it.end }
-                    }
-                    requested.forEachIndexed { outputIndex, selectedIndex ->
-                        if (cancellationSignal.isCanceled) {
-                            callback.onWriteCancelled()
-                            return
-                        }
-                        renderer.openPage(sourcePages[selectedIndex]).use { page ->
-                            val width = page.width.coerceAtLeast(1)
-                            val height = page.height.coerceAtLeast(1)
-                            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                            bitmap.eraseColor(android.graphics.Color.WHITE)
-                            val transform = Matrix().apply {
-                                if (rotatePages180) postRotate(180f, width / 2f, height / 2f)
+                    val first = renderer.openPage(sourcePages.first())
+                    val sheetWidth = first.width.coerceAtLeast(1)
+                    val sheetHeight = first.height.coerceAtLeast(1)
+                    first.close()
+                    val columns = if (slotsPerSheet == 1) 1 else 2
+                    val rows = if (slotsPerSheet <= 2) 1 else 2
+                    val cellWidth = sheetWidth / columns
+                    val cellHeight = sheetHeight / rows
+                    val written = mutableListOf<PageRange>()
+                    requested.forEach { outputIndex ->
+                        if (cancellationSignal.isCanceled) { callback.onWriteCancelled(); return }
+                        val info = PdfDocument.PageInfo.Builder(sheetWidth, sheetHeight, outputIndex + 1).create()
+                        val output = document.startPage(info)
+                        output.canvas.drawColor(android.graphics.Color.WHITE)
+                        for (slot in 0 until slotsPerSheet) {
+                            val sourceIndex = outputIndex * slotsPerSheet + slot
+                            if (sourceIndex >= sourcePages.size) break
+                            renderer.openPage(sourcePages[sourceIndex]).use { page ->
+                                val w = page.width.coerceAtLeast(1)
+                                val h = page.height.coerceAtLeast(1)
+                                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                bitmap.eraseColor(android.graphics.Color.WHITE)
+                                val matrix = Matrix().apply { if (rotatePages180) postRotate(180f, w / 2f, h / 2f) }
+                                page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                                val col = if (slotsPerSheet == 1) 0 else slot % columns
+                                val row = if (slotsPerSheet <= 2) 0 else slot / columns
+                                val scale = minOf(cellWidth.toFloat() / w, cellHeight.toFloat() / h)
+                                val dw = (w * scale).toInt().coerceAtLeast(1)
+                                val dh = (h * scale).toInt().coerceAtLeast(1)
+                                val left = col * cellWidth + (cellWidth - dw) / 2
+                                val top = row * cellHeight + (cellHeight - dh) / 2
+                                output.canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), null)
+                                bitmap.recycle()
                             }
-                            page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                            val pageInfo = PdfDocument.PageInfo.Builder(width, height, outputIndex + 1).create()
-                            val outputPage = document.startPage(pageInfo)
-                            outputPage.canvas.drawBitmap(bitmap, 0f, 0f, null)
-                            document.finishPage(outputPage)
-                            bitmap.recycle()
                         }
+                        document.finishPage(output)
+                        written.add(PageRange(outputIndex, outputIndex))
                     }
+                    FileOutputStream(destination.fileDescriptor).use { document.writeTo(it) }
+                    callback.onWriteFinished(written.toTypedArray())
                 }
             } ?: throw IllegalStateException("Unable to open the selected PDF.")
-            FileOutputStream(destination.fileDescriptor).use { document.writeTo(it) }
-            callback.onWriteFinished(arrayOf(PageRange(0, sourcePages.size - 1)))
         } catch (error: Exception) {
             callback.onWriteFailed(error.message ?: "Unable to create print document.")
-        } finally {
-            document.close()
-        }
+        } finally { document.close() }
     }
 
     companion object {
