@@ -49,3 +49,10 @@ Documents are processed locally. The app does not upload files or require an acc
 ## Licence
 
 GPL-3.0-only. See [LICENSE](LICENSE).
+
+
+## Photo printing
+
+The photo workflow supports selecting multiple images and arranging 1, 2, or 4 photos per sheet. Choose A4, A5, or 4×6 paper, portrait or landscape orientation, and a 0–15 mm page margin. Images are downsampled during PDF generation to reduce memory use on phones. The layout uses aspect-fit placement so the complete photo remains visible; it does not crop to fill each cell.
+
+The Android print screen still controls the final printer selection and printer-specific options. Confirm the paper size loaded in the printer before printing. Image EXIF orientation handling and physical-printer validation remain follow-up items.
