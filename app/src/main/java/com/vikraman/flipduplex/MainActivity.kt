@@ -1531,6 +1531,8 @@ private fun NetworkPrinterScreen(onBack: () -> Unit) {
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
     }
 
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DuplexWorkflowScreen(
