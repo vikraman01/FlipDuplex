@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var bookletMode by mutableStateOf(false)
     private val pageThumbnails = mutableStateListOf<Pair<Int, Bitmap>>()
     private val selectedPreviewPages = mutableStateListOf<Int>()
+    private val visualPageOrder = mutableStateListOf<Int>()
     private var status by mutableStateOf("Choose a PDF to begin.")
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
@@ -119,6 +120,11 @@ class MainActivity : ComponentActivity() {
                         contentResolver.openOutputStream(destination)?.use { output ->
                             when (operation) {
                                 "merge" -> PdfDocumentTools.merge(this@MainActivity, sources, output)
+                                "visual" -> {
+                                    val uri = source ?: error("Choose a PDF first.")
+                                    val order = visualPageOrder.toList() + ((visualPageOrder.size + 1)..pageCount).toList()
+                                    PdfDocumentTools.extractOrReorder(this@MainActivity, uri, order, output)
+                                }
                                 else -> {
                                     val uri = source ?: error("Choose a PDF first.")
                                     PdfDocumentTools.extractOrReorder(this@MainActivity, uri, pages ?: error("Enter a valid page selection."), output)
@@ -144,6 +150,8 @@ class MainActivity : ComponentActivity() {
             pageThumbnails.forEach { it.second.recycle() }
             pageThumbnails.clear()
             selectedPreviewPages.clear()
+            visualPageOrder.clear()
+            visualPageOrder.addAll((1..minOf(pageCount, 20)).toList())
             pageRange = "All pages"
             runCatching {
                 contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
@@ -261,6 +269,22 @@ class MainActivity : ComponentActivity() {
                                 pageRange = "All pages"
                             },
                             onPageRangeChange = { pageRange = it; selectedPreviewPages.clear() },
+                            visualPageOrder = visualPageOrder.toList(),
+                            onMoveVisualPage = { page, delta ->
+                                val index = visualPageOrder.indexOf(page)
+                                val target = index + delta
+                                if (index >= 0 && target in visualPageOrder.indices) {
+                                    val item = visualPageOrder.removeAt(index)
+                                    visualPageOrder.add(target, item)
+                                }
+                            },
+                            onSaveVisualOrder = {
+                                if (selectedPdf == null || pageCount == 0) status = "Choose a PDF first."
+                                else {
+                                    pendingPdfOperation = "visual"
+                                    createPdfOutput.launch("reordered-document.pdf")
+                                }
+                            },
                             pageOrderInput = pageOrderInput,
                             onPageOrderInput = { pageOrderInput = it },
                             onMergePdfs = { chooseMergePdfs.launch(arrayOf("application/pdf")) },
@@ -561,6 +585,9 @@ private fun FlipDuplexScreen(
     bookletMode: Boolean,
     onBookletMode: (Boolean) -> Unit,
     pageThumbnails: List<Pair<Int, Bitmap>>,
+    visualPageOrder: List<Int>,
+    onMoveVisualPage: (Int, Int) -> Unit,
+    onSaveVisualOrder: () -> Unit,
     selectedPreviewPages: Set<Int>,
     onTogglePreviewPage: (Int) -> Unit,
     onClearPreviewSelection: () -> Unit,
@@ -761,7 +788,7 @@ private fun FlipDuplexScreen(
         if (pageThumbnails.isNotEmpty()) {
             SectionHeading("Page preview", "Tap thumbnails to include or exclude pages")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(pageThumbnails, key = { it.first }) { item ->
+                items(visualPageOrder.mapNotNull { number -> pageThumbnails.firstOrNull { it.first == number } }, key = { it.first }) { item ->
                     val selected = selectedPreviewPages.isEmpty() || selectedPreviewPages.contains(item.first)
                     Card(
                         modifier = Modifier.width(104.dp).clickable { onTogglePreviewPage(item.first) },
@@ -775,8 +802,12 @@ private fun FlipDuplexScreen(
                                 modifier = Modifier.fillMaxWidth().height(132.dp),
                                 contentScale = ContentScale.Fit
                             )
-                            Text("Page " + item.first, style = MaterialTheme.typography.labelMedium)
+                            Text("Position " + (visualPageOrder.indexOf(item.first) + 1) + " · Page " + item.first, style = MaterialTheme.typography.labelMedium)
                             Text(if (selected) "Included" else "Excluded", style = MaterialTheme.typography.labelSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(onClick = { onMoveVisualPage(item.first, -1) }, enabled = visualPageOrder.indexOf(item.first) > 0) { Text("←") }
+                                TextButton(onClick = { onMoveVisualPage(item.first, 1) }, enabled = visualPageOrder.indexOf(item.first) in 0 until visualPageOrder.lastIndex) { Text("→") }
+                            }
                         }
                     }
                 }
@@ -784,7 +815,10 @@ private fun FlipDuplexScreen(
             if (pageCount > pageThumbnails.size) {
                 Text("Showing first " + pageThumbnails.size + " of " + pageCount + " pages. Use the page-range field for later pages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onClearPreviewSelection, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear thumbnail selection") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onClearPreviewSelection, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear selection") }
+                TextButton(onClick = onSaveVisualOrder, enabled = pageCount > 1) { Text("Save visual order") }
+            }
         }
 
         SectionHeading("Pages per sheet", "Fit multiple PDF pages onto one physical sheet")
