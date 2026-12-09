@@ -1798,4 +1798,3 @@ private fun DuplexIllustration(stage: String) {
         }
     }
 }
-}
