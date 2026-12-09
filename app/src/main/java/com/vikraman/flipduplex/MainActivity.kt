@@ -207,7 +207,17 @@ class MainActivity : ComponentActivity() {
                                 selectedPreviewPages.clear()
                                 pageRange = "All pages"
                             },
-                            onPageRangeChange = { pageRange = it },
+                            onPageRangeChange = { pageRange = it; selectedPreviewPages.clear() },
+                            onPagePreset = { preset ->
+                                val pages = when (preset) {
+                                    "odd" -> (1..pageCount).filter { it % 2 == 1 }
+                                    "even" -> (1..pageCount).filter { it % 2 == 0 }
+                                    else -> (1..pageCount).toList()
+                                }
+                                pageRange = if (preset == "all") "All pages" else pages.joinToString(",")
+                                selectedPreviewPages.clear()
+                                selectedPreviewPages.addAll(pages.filter { it <= 20 })
+                            },
                             status = status,
                             backOrder = backOrder,
                             frontPassStarted = frontPassStarted,
@@ -444,6 +454,7 @@ private fun FlipDuplexScreen(
     onTogglePreviewPage: (Int) -> Unit,
     onClearPreviewSelection: () -> Unit,
     onPageRangeChange: (String) -> Unit,
+    onPagePreset: (String) -> Unit,
     status: String,
     backOrder: PageOrder,
     frontPassStarted: Boolean,
@@ -702,7 +713,11 @@ private fun FlipDuplexScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                TextButton(onClick = { onPageRangeChange("All pages") }, enabled = pageCount > 0) { Text("Select all pages") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onPagePreset("all") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("All") }
+                    OutlinedButton(onClick = { onPagePreset("odd") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Odd") }
+                    OutlinedButton(onClick = { onPagePreset("even") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Even") }
+                }
             }
         }
 
