@@ -59,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private val pageThumbnails = mutableStateListOf<Pair<Int, Bitmap>>()
     private val selectedPreviewPages = mutableStateListOf<Int>()
     private val visualPageOrder = mutableStateListOf<Int>()
+    private val pageRotations = mutableStateMapOf<Int, Int>()
+    private val deletedPdfPages = mutableStateListOf<Int>()
     private var status by mutableStateOf("Choose a PDF to begin.")
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
@@ -125,6 +127,10 @@ class MainActivity : ComponentActivity() {
                                     val order = visualPageOrder.toList() + ((visualPageOrder.size + 1)..pageCount).toList()
                                     PdfDocumentTools.extractOrReorder(this@MainActivity, uri, order, output)
                                 }
+                                "edit" -> {
+                                    val uri = source ?: error("Choose a PDF first.")
+                                    PdfDocumentTools.editPages(this@MainActivity, uri, deletedPdfPages.toSet(), pageRotations.toMap(), output)
+                                }
                                 else -> {
                                     val uri = source ?: error("Choose a PDF first.")
                                     PdfDocumentTools.extractOrReorder(this@MainActivity, uri, pages ?: error("Enter a valid page selection."), output)
@@ -152,6 +158,8 @@ class MainActivity : ComponentActivity() {
             selectedPreviewPages.clear()
             visualPageOrder.clear()
             visualPageOrder.addAll((1..minOf(pageCount, 20)).toList())
+            pageRotations.clear()
+            deletedPdfPages.clear()
             pageRange = "All pages"
             runCatching {
                 contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
@@ -283,6 +291,18 @@ class MainActivity : ComponentActivity() {
                                 else {
                                     pendingPdfOperation = "visual"
                                     createPdfOutput.launch("reordered-document.pdf")
+                                }
+                            },
+                            pageRotations = pageRotations.toMap(),
+                            deletedPdfPages = deletedPdfPages.toSet(),
+                            onRotatePdfPage = { page -> pageRotations[page] = ((pageRotations[page] ?: 0) + 90) % 360 },
+                            onToggleDeletedPdfPage = { page -> if (deletedPdfPages.contains(page)) deletedPdfPages.remove(page) else deletedPdfPages.add(page) },
+                            onSaveEditedPdf = {
+                                if (selectedPdf == null || pageCount == 0) status = "Choose a PDF first."
+                                else if (deletedPdfPages.size >= pageCount) status = "Keep at least one page."
+                                else {
+                                    pendingPdfOperation = "edit"
+                                    createPdfOutput.launch("edited-document.pdf")
                                 }
                             },
                             pageOrderInput = pageOrderInput,
@@ -588,6 +608,11 @@ private fun FlipDuplexScreen(
     visualPageOrder: List<Int>,
     onMoveVisualPage: (Int, Int) -> Unit,
     onSaveVisualOrder: () -> Unit,
+    pageRotations: Map<Int, Int>,
+    deletedPdfPages: Set<Int>,
+    onRotatePdfPage: (Int) -> Unit,
+    onToggleDeletedPdfPage: (Int) -> Unit,
+    onSaveEditedPdf: () -> Unit,
     selectedPreviewPages: Set<Int>,
     onTogglePreviewPage: (Int) -> Unit,
     onClearPreviewSelection: () -> Unit,
@@ -818,6 +843,27 @@ private fun FlipDuplexScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = onClearPreviewSelection, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear selection") }
                 TextButton(onClick = onSaveVisualOrder, enabled = pageCount > 1) { Text("Save visual order") }
+            }
+        }
+
+        SectionHeading("Rotate and remove pages", "Edit individual pages without rasterising the PDF")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Rotate pages in 90° steps or remove unwanted pages. This creates a separate edited PDF; the original stays unchanged.", style = MaterialTheme.typography.bodyMedium)
+                pageThumbnails.forEach { item ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("Page " + item.first, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text((pageRotations[item.first] ?: 0).toString() + "°")
+                        TextButton(onClick = { onRotatePdfPage(item.first) }) { Text("Rotate") }
+                        TextButton(onClick = { onToggleDeletedPdfPage(item.first) }) { Text(if (deletedPdfPages.contains(item.first)) "Restore" else "Remove") }
+                    }
+                    if (item.first != pageThumbnails.lastOrNull()?.first) HorizontalDivider()
+                }
+                if (pageCount > pageThumbnails.size) Text("Only the first " + pageThumbnails.size + " pages have individual controls. Later pages remain unchanged.", style = MaterialTheme.typography.bodySmall)
+                Text(deletedPdfPages.size.toString() + " page(s) marked for removal", style = MaterialTheme.typography.labelMedium)
+                Button(onClick = onSaveEditedPdf, enabled = pageCount > 0 && deletedPdfPages.size < pageCount, modifier = Modifier.fillMaxWidth()) {
+                    Text("Save rotated / cleaned PDF")
+                }
             }
         }
 
