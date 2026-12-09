@@ -1015,6 +1015,7 @@ private fun FlipDuplexScreen(
             onPrintBack = onPrintBack, onSingleSided = onPrintSingle
         )
 
+        }
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Activity", style = MaterialTheme.typography.titleMedium)
@@ -1530,6 +1531,7 @@ private fun NetworkPrinterScreen(onBack: () -> Unit) {
         OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Done") }
     }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DuplexWorkflowScreen(
     pageCount: Int,
@@ -1557,7 +1559,7 @@ private fun DuplexWorkflowScreen(
     var guideStep by remember { mutableIntStateOf(0) }
     var paperReloaded by remember { mutableStateOf(false) }
     var showCustomize by remember { mutableStateOf(false) }
-    val pages = remember(pageRange, pageCount) { parsePageRange(pageRange, pageCount) ?: emptyList() }
+    val pages = remember(pageRange, pageCount) { parsePageRangeForUi(pageRange, pageCount) }
     val blue = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
@@ -1684,6 +1686,29 @@ private fun DuplexWorkflowScreen(
             }
         }
     }
+}
+
+
+private fun parsePageRangeForUi(input: String, totalPages: Int): List<Int> {
+    if (totalPages <= 0) return emptyList()
+    if (input.isBlank() || input.trim().equals("All pages", ignoreCase = true)) return (1..totalPages).toList()
+    val result = linkedSetOf<Int>()
+    return try {
+        input.split(",").forEach { part ->
+            val token = part.trim()
+            if (token.isEmpty()) return emptyList()
+            if (token.contains("-")) {
+                val bounds = token.split("-").map { it.trim().toInt() }
+                if (bounds.size != 2 || bounds[0] < 1 || bounds[1] < bounds[0] || bounds[1] > totalPages) return emptyList()
+                result.addAll(bounds[0]..bounds[1])
+            } else {
+                val page = token.toInt()
+                if (page !in 1..totalPages) return emptyList()
+                result.add(page)
+            }
+        }
+        result.toList()
+    } catch (_: Exception) { emptyList() }
 }
 
 @Composable
