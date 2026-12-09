@@ -1738,9 +1738,9 @@ private fun DuplexIllustration(stage: String) {
     ) {
         Box(
             Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
-            contentAlignment = Alignment.Center
+            contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(horizontalAlignment = androidx.compose.ui.androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (paperAbove) {
                     Surface(
                         modifier = Modifier.width(90.dp).height(65.dp).graphicsLayer { rotationY = rotation },
@@ -1757,14 +1757,14 @@ private fun DuplexIllustration(stage: String) {
                     Text("↓", style = MaterialTheme.typography.titleLarge, color = blue)
                 }
                 // Stylised printer body and output/input tray.
-                Box(Modifier.width(220.dp).height(76.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(220.dp).height(76.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                     Surface(
                         Modifier.fillMaxWidth().height(66.dp).align(Alignment.BottomCenter),
                         shape = MaterialTheme.shapes.large,
                         color = androidx.compose.ui.graphics.Color(0xFF344B68)
                     ) {
                         Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Box(Modifier.width(64.dp).height(7.dp).background(androidx.compose.ui.graphics.Color(0xFF172B43), MaterialTheme.shapes.small))
                                 Box(Modifier.size(9.dp).background(androidx.compose.ui.graphics.Color(0xFF8FC7A5), androidx.compose.foundation.shape.CircleShape))
                             }
