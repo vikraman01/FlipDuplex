@@ -709,9 +709,9 @@ private fun FlipDuplexScreen(
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("print" to "Print", "pdf" to "PDF tools", "duplex" to "Duplex", "printer" to "Printer").forEach { (key, label) ->
-                FilterChip(selected = selectedTool == key, onClick = { selectedTool = key }, label = { Text(label) })
+                FilterChip(selected = selectedTool == key, onClick = { selectedTool = key }, label = { Text(label, maxLines = 1, softWrap = false) })
             }
         }
         if (selectedTool == "printer") {
@@ -1564,8 +1564,8 @@ private fun DuplexWorkflowScreen(
     val pages = remember(pageRange, pageCount) { parsePageRangeForUi(pageRange, pageCount) }
     val blue = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Print on both sides", style = MaterialTheme.typography.headlineSmall)
                 TextButton(onClick = { step = 0; guideStep = 0; paperReloaded = false }) { Text("Reset") }
@@ -1659,7 +1659,7 @@ private fun DuplexWorkflowScreen(
                             2 -> if (paperReloaded) step = 3
                             3 -> { onPrintBack(); step = 4 }
                         } },
-                        enabled = when (step) { 0 -> pageCount > 0 && pages.isNotEmpty(); 1 -> pageCount > 0; 2 -> paperReloaded; else -> true },
+                        enabled = when (step) { 0 -> pageCount > 0 && pages.isNotEmpty(); 1 -> pageCount > 0; 2 -> paperReloaded; else -> frontPassStarted && paperReloaded },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(when (step) { 0 -> "Next"; 1 -> "Print front sides"; 2 -> "Continue"; else -> "Print back sides" }) }
                 }
