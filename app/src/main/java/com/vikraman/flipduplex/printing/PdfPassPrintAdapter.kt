@@ -87,18 +87,21 @@ class PdfPassPrintAdapter(
                                 val w = page.width.coerceAtLeast(1)
                                 val h = page.height.coerceAtLeast(1)
                                 val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                                bitmap.eraseColor(android.graphics.Color.WHITE)
-                                val matrix = Matrix().apply { if (rotatePages180) postRotate(180f, w / 2f, h / 2f) }
-                                page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                                val col = if (slotsPerSheet == 1) 0 else slot % columns
-                                val row = if (slotsPerSheet <= 2) 0 else slot / columns
-                                val scale = minOf(cellWidth.toFloat() / w, cellHeight.toFloat() / h)
-                                val dw = (w * scale).toInt().coerceAtLeast(1)
-                                val dh = (h * scale).toInt().coerceAtLeast(1)
-                                val left = col * cellWidth + (cellWidth - dw) / 2
-                                val top = row * cellHeight + (cellHeight - dh) / 2
-                                output.canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), bitmapPaint)
-                                bitmap.recycle()
+                                try {
+                                    bitmap.eraseColor(android.graphics.Color.WHITE)
+                                    val matrix = Matrix().apply { if (rotatePages180) postRotate(180f, w / 2f, h / 2f) }
+                                    page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                                    val col = if (slotsPerSheet == 1) 0 else slot % columns
+                                    val row = if (slotsPerSheet <= 2) 0 else slot / columns
+                                    val scale = minOf(cellWidth.toFloat() / w, cellHeight.toFloat() / h)
+                                    val dw = (w * scale).toInt().coerceAtLeast(1)
+                                    val dh = (h * scale).toInt().coerceAtLeast(1)
+                                    val left = col * cellWidth + (cellWidth - dw) / 2
+                                    val top = row * cellHeight + (cellHeight - dh) / 2
+                                    output.canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), bitmapPaint)
+                                } finally {
+                                    bitmap.recycle()
+                                }
                             }
                         }
                         document.finishPage(output)
