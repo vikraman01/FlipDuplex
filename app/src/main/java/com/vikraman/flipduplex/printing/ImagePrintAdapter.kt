@@ -24,7 +24,8 @@ class ImagePrintAdapter(
     private val photosPerSheet: Int,
     private val marginMils: Int
 ) : PrintDocumentAdapter() {
-    private val pageCount = ceil(imageUris.size.toDouble() / photosPerSheet.coerceAtLeast(1)).toInt()
+    private val slotsPerSheet = photosPerSheet.coerceIn(1, 4)
+    private val pageCount = ceil(imageUris.size.toDouble() / slotsPerSheet).toInt()
 
     override fun onLayout(
         oldAttributes: PrintAttributes?,
@@ -71,13 +72,12 @@ class ImagePrintAdapter(
         }
         val document = PdfDocument()
         val written = mutableListOf<PageRange>()
-        val slotsPerSheet = photosPerSheet.coerceIn(1, 4)
         try {
             val width = (pageWidthMils * 72f / 1000f).toInt().coerceAtLeast(1)
             val height = (pageHeightMils * 72f / 1000f).toInt().coerceAtLeast(1)
             val margin = (marginMils * 72f / 1000f).toInt()
             val columns = if (slotsPerSheet == 1) 1 else 2
-            val rows = if (slotsPerSheet <= 2) slotsPerSheet else 2
+            val rows = if (slotsPerSheet <= 2) 1 else 2
             val cellWidth = ((width - margin * 2) / columns).coerceAtLeast(1)
             val cellHeight = ((height - margin * 2) / rows).coerceAtLeast(1)
             requested.forEach { pageIndex ->
@@ -87,7 +87,7 @@ class ImagePrintAdapter(
                 }
                 val page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageIndex + 1).create())
                 page.canvas.drawColor(android.graphics.Color.WHITE)
-                val start = pageIndex * photosPerSheet
+                val start = pageIndex * slotsPerSheet
                 for (slot in 0 until slotsPerSheet) {
                     val imageIndex = start + slot
                     if (imageIndex >= imageUris.size) break
