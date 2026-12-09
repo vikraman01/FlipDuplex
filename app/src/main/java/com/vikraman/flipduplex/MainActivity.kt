@@ -29,6 +29,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
+import com.vikraman.flipduplex.documents.PdfDocumentTools
+import java.io.OutputStream
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vikraman.flipduplex.duplex.*
@@ -69,6 +74,9 @@ class MainActivity : ComponentActivity() {
     private var profileName by mutableStateOf("My printer")
     private val savedProfiles = mutableStateListOf<String>()
     private var printPresetName by mutableStateOf("College notes")
+    private var pageOrderInput by mutableStateOf("1-5")
+    private var pendingPdfOperation by mutableStateOf("extract")
+    private var pendingMergeUris: List<Uri> = emptyList()
     private val savedPrintPresets = mutableStateListOf<String>()
 
     private val prefs by lazy { getSharedPreferences("printer_profile", Context.MODE_PRIVATE) }
@@ -82,6 +90,48 @@ class MainActivity : ComponentActivity() {
             }
             imageName = "${uris.size} photo(s) selected"
             status = "${uris.size} photo(s) ready to print."
+        }
+    }
+
+    private val chooseMergePdfs = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.size >= 2) {
+            uris.forEach { uri ->
+                runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            pendingMergeUris = uris
+            pendingPdfOperation = "merge"
+            createPdfOutput.launch("merged-document.pdf")
+        } else if (uris.isNotEmpty()) {
+            status = "Select at least two PDFs to merge."
+        }
+    }
+
+    private val createPdfOutput = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { destination ->
+        if (destination != null) {
+            val operation = pendingPdfOperation
+            val sources = pendingMergeUris.toList()
+            val source = selectedPdf
+            val pages = parsePageRange(pageOrderInput, pageCount)?.sorted()
+            lifecycleScope.launch {
+                status = "Preparing PDF…"
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        contentResolver.openOutputStream(destination)?.use { output ->
+                            when (operation) {
+                                "merge" -> PdfDocumentTools.merge(this@MainActivity, sources, output)
+                                else -> {
+                                    val uri = source ?: error("Choose a PDF first.")
+                                    PdfDocumentTools.extractOrReorder(this@MainActivity, uri, pages ?: error("Enter a valid page selection."), output)
+                                }
+                            }
+                        } ?: error("Unable to create the output file.")
+                    }
+                }
+                status = result.fold(
+                    { if (operation == "merge") "Merged ${sources.size} PDFs and saved the new document." else "Created PDF with ${pages?.size ?: 0} selected page(s)." },
+                    { "PDF operation failed: ${it.message ?: "Unknown error"}" }
+                )
+            }
         }
     }
 
@@ -211,6 +261,16 @@ class MainActivity : ComponentActivity() {
                                 pageRange = "All pages"
                             },
                             onPageRangeChange = { pageRange = it; selectedPreviewPages.clear() },
+                            pageOrderInput = pageOrderInput,
+                            onPageOrderInput = { pageOrderInput = it },
+                            onMergePdfs = { chooseMergePdfs.launch(arrayOf("application/pdf")) },
+                            onCreatePagePdf = {
+                                if (selectedPdf == null) status = "Choose a PDF first."
+                                else {
+                                    pendingPdfOperation = "extract"
+                                    createPdfOutput.launch("selected-pages.pdf")
+                                }
+                            },
                             onPagePreset = { preset ->
                                 val pages = when (preset) {
                                     "odd" -> (1..pageCount).filter { it % 2 == 1 }
@@ -506,6 +566,10 @@ private fun FlipDuplexScreen(
     onClearPreviewSelection: () -> Unit,
     onPageRangeChange: (String) -> Unit,
     onPagePreset: (String) -> Unit,
+    pageOrderInput: String,
+    onPageOrderInput: (String) -> Unit,
+    onMergePdfs: () -> Unit,
+    onCreatePagePdf: () -> Unit,
     status: String,
     backOrder: PageOrder,
     frontPassStarted: Boolean,
@@ -804,6 +868,30 @@ private fun FlipDuplexScreen(
                     OutlinedButton(onClick = { onPagePreset("all") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("All") }
                     OutlinedButton(onClick = { onPagePreset("odd") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Odd") }
                     OutlinedButton(onClick = { onPagePreset("even") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Even") }
+                }
+            }
+        }
+
+        SectionHeading("PDF document tools", "Merge files or create a reordered/extracted copy")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Merge multiple PDFs without converting pages into images.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onMergePdfs, modifier = Modifier.fillMaxWidth()) {
+                    Text("Select PDFs to merge")
+                }
+                HorizontalDivider()
+                OutlinedTextField(
+                    value = pageOrderInput,
+                    onValueChange = onPageOrderInput,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Page order / pages to extract") },
+                    placeholder = { Text("Example: 3, 1, 2, 5-8") },
+                    supportingText = { Text("Use page numbers, comma-separated, or ranges. Reorder by changing their sequence. Repeated page numbers create repeated copies.") },
+                    singleLine = true,
+                    enabled = pageCount > 0
+                )
+                Button(onClick = onCreatePagePdf, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
+                    Text("Create reordered / extracted PDF")
                 }
             }
         }
