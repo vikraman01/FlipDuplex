@@ -234,6 +234,7 @@ class MainActivity : ComponentActivity() {
                             onPhotosPerSheet = { photosPerSheet = it },
                             onPhotoMargin = { photoMargin = it },
                             onPrintImage = { printSelectedImage() },
+                            onPrintSingle = { printSingleSided() },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
                             onBackOrder = { backOrder = it },
@@ -342,6 +343,37 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { null }
     }
 
+    private fun printSingleSided() {
+        val uri = selectedPdf ?: return
+        if (pageCount <= 0) return
+        val allowedPages = parsePageRange(pageRange, pageCount)
+        if (allowedPages == null) {
+            status = "Invalid page range. Use formats like 1-5, 8, 10-12."
+            return
+        }
+        val pages = allowedPages.sorted().map { it - 1 }
+        if (pages.isEmpty()) {
+            status = "There are no pages selected for printing."
+            return
+        }
+        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+        manager.print(
+            "FlipDuplex - single-sided pages",
+            PdfPassPrintAdapter(
+                this,
+                uri,
+                pages,
+                rotatePages180 = false,
+                pagesPerSheet = pdfPagesPerSheet,
+                grayscale = grayscalePdf,
+                booklet = false
+            ),
+            null
+        )
+        addHistory("${pdfName ?: "PDF"} · single-sided · pages ${allowedPages.sorted().joinToString()}")
+        status = "Single-sided print dialog opened for ${allowedPages.size} selected page(s)."
+    }
+
     private fun printPass(side: PageSide) {
         val uri = selectedPdf ?: return
         if (pageCount <= 0) return
@@ -438,6 +470,7 @@ private fun FlipDuplexScreen(
     onPhotosPerSheet: (Int) -> Unit,
     onPhotoMargin: (Int) -> Unit,
     onPrintImage: () -> Unit,
+    onPrintSingle: () -> Unit,
     onPrintFront: () -> Unit,
     onPrintBack: () -> Unit,
     onBackOrder: (PageOrder) -> Unit,
@@ -670,6 +703,18 @@ private fun FlipDuplexScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 TextButton(onClick = { onPageRangeChange("All pages") }, enabled = pageCount > 0) { Text("Select all pages") }
+            }
+        }
+
+        SectionHeading("Single-sided printing", "Print selected pages on one side only")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Use the page-range field above to print only the pages you need. This works independently of manual duplex.", style = MaterialTheme.typography.bodyMedium)
+                Button(
+                    onClick = onPrintSingle,
+                    enabled = pageCount > 0,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Print selected pages · single-sided") }
             }
         }
 
