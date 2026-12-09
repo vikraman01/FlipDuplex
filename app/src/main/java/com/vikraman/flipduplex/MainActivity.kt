@@ -1740,7 +1740,7 @@ private fun DuplexIllustration(stage: String) {
             Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
             contentAlignment = androidx.compose.ui.Alignment.Center
         ) {
-            Column(horizontalAlignment = androidx.compose.ui.androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (paperAbove) {
                     Surface(
                         modifier = Modifier.width(90.dp).height(65.dp).graphicsLayer { rotationY = rotation },
@@ -1759,7 +1759,7 @@ private fun DuplexIllustration(stage: String) {
                 // Stylised printer body and output/input tray.
                 Box(Modifier.width(220.dp).height(76.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                     Surface(
-                        Modifier.fillMaxWidth().height(66.dp).align(Alignment.BottomCenter),
+                        Modifier.fillMaxWidth().height(66.dp).align(androidx.compose.ui.Alignment.BottomCenter),
                         shape = MaterialTheme.shapes.large,
                         color = androidx.compose.ui.graphics.Color(0xFF344B68)
                     ) {
@@ -1773,7 +1773,7 @@ private fun DuplexIllustration(stage: String) {
                     }
                     if (paperBelow) {
                         Surface(
-                            Modifier.width(76.dp).height(45.dp).align(Alignment.BottomCenter).offset(y = 31.dp),
+                            Modifier.width(76.dp).height(45.dp).align(androidx.compose.ui.Alignment.BottomCenter).offset(y = 31.dp),
                             shape = MaterialTheme.shapes.small,
                             color = androidx.compose.ui.graphics.Color.White,
                             border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF9BAEC8))
