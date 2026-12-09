@@ -1723,13 +1723,77 @@ private fun DuplexNotice(title: String, message: String) {
 
 @Composable
 private fun DuplexIllustration(stage: String) {
-    val accent = MaterialTheme.colorScheme.primary
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFF0F4FC))) {
-        Column(Modifier.fillMaxWidth().height(170.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-            Text(when (stage) { "front" -> "📄  ↓"; "remove" -> "📥  ↑"; "flip" -> "📄  ↻"; "reload" -> "↓  📥"; "back" -> "📄  ↓"; else -> "📄  ✓" }, style = MaterialTheme.typography.displayLarge, color = accent)
-            Text(when (stage) { "front" -> "PRINT FRONT SIDES"; "remove" -> "REMOVE THE STACK"; "flip" -> "TURN THE STACK OVER"; "reload" -> "RELOAD THE PAPER"; "back" -> "PRINT BACK SIDES"; else -> "PRINT COMPLETE" }, style = MaterialTheme.typography.titleMedium, color = accent)
+    val blue = MaterialTheme.colorScheme.primary
+    val rotation by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (stage == "flip") 180f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(650),
+        label = "paperTurn"
+    )
+    val isDone = stage == "done"
+    val paperAbove = stage == "remove" || stage == "flip"
+    val paperBelow = stage == "reload" || stage == "back"
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFF0F4FC))
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(220.dp).padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (paperAbove) {
+                    Surface(
+                        modifier = Modifier.width(90.dp).height(65.dp).graphicsLayer { rotationY = rotation },
+                        shape = MaterialTheme.shapes.small,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF9BAEC8)),
+                        shadowElevation = 3.dp
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            repeat(3) { Box(Modifier.fillMaxWidth(if (it == 2) .55f else .9f).height(3.dp).background(androidx.compose.ui.graphics.Color(0xFF9BAEC8), MaterialTheme.shapes.extraSmall)) }
+                        }
+                    }
+                    Text(if (stage == "remove") "LIFT THE STACK" else "TURN THE STACK OVER", style = MaterialTheme.typography.labelLarge, color = blue)
+                    Text("↓", style = MaterialTheme.typography.titleLarge, color = blue)
+                }
+                // Stylised printer body and output/input tray.
+                Box(Modifier.width(220.dp).height(76.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        Modifier.fillMaxWidth().height(66.dp).align(Alignment.BottomCenter),
+                        shape = MaterialTheme.shapes.large,
+                        color = androidx.compose.ui.graphics.Color(0xFF344B68)
+                    ) {
+                        Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.width(64.dp).height(7.dp).background(androidx.compose.ui.graphics.Color(0xFF172B43), MaterialTheme.shapes.small))
+                                Box(Modifier.size(9.dp).background(androidx.compose.ui.graphics.Color(0xFF8FC7A5), androidx.compose.foundation.shape.CircleShape))
+                            }
+                            Box(Modifier.fillMaxWidth().height(8.dp).background(androidx.compose.ui.graphics.Color(0xFF172B43), MaterialTheme.shapes.small))
+                        }
+                    }
+                    if (paperBelow) {
+                        Surface(
+                            Modifier.width(76.dp).height(45.dp).align(Alignment.BottomCenter).offset(y = 31.dp),
+                            shape = MaterialTheme.shapes.small,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF9BAEC8))
+                        ) {
+                            Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                repeat(2) { Box(Modifier.fillMaxWidth(.8f).height(3.dp).background(androidx.compose.ui.graphics.Color(0xFF9BAEC8), MaterialTheme.shapes.extraSmall)) }
+                            }
+                        }
+                    }
+                }
+                if (stage == "front" || stage == "back") {
+                    Text("PAPER FEED", style = MaterialTheme.typography.labelLarge, color = blue)
+                    Text("↓", style = MaterialTheme.typography.titleLarge, color = blue)
+                } else if (stage == "reload") {
+                    Text("INSERT THE STACK", style = MaterialTheme.typography.labelLarge, color = blue)
+                } else if (isDone) {
+                    Text("✓  PRINT COMPLETE", style = MaterialTheme.typography.titleMedium, color = blue)
+                }
+            }
         }
     }
 }
-
 }
