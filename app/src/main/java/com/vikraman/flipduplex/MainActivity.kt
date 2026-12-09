@@ -1009,9 +1009,10 @@ private fun FlipDuplexScreen(
             frontPassStarted = frontPassStarted, paperExit = paperExit,
             paperInput = paperInput, outputSide = outputSide,
             backOrientation = backOrientation, backOrder = backOrder,
+            grayscale = grayscalePdf, pagesPerSheet = pdfPagesPerSheet, bookletMode = bookletMode,
+            onGrayscaleChange = onGrayscalePdf, onPagesPerSheetChange = onPdfPagesPerSheet, onBookletChange = onBookletMode,
             onBackOrder = onBackOrder, onPrintFront = onPrintFront,
-            onPrintBack = onPrintBack, onSingleSided = onPrintSingle,
-            onCustomize = { selectedTool = "pdf" }
+            onPrintBack = onPrintBack, onSingleSided = onPrintSingle
         )
 
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
@@ -1540,12 +1541,17 @@ private fun DuplexWorkflowScreen(
     paperInput: PaperInput,
     outputSide: OutputSide,
     backOrientation: BackOrientation,
+    grayscale: Boolean,
+    pagesPerSheet: Int,
+    bookletMode: Boolean,
+    onGrayscaleChange: (Boolean) -> Unit,
+    onPagesPerSheetChange: (Int) -> Unit,
+    onBookletChange: (Boolean) -> Unit,
     backOrder: PageOrder,
     onBackOrder: (PageOrder) -> Unit,
     onPrintFront: () -> Unit,
     onPrintBack: () -> Unit,
-    onSingleSided: () -> Unit,
-    onCustomize: () -> Unit
+    onSingleSided: () -> Unit
 ) {
     var step by remember { mutableIntStateOf(0) }
     var guideStep by remember { mutableIntStateOf(0) }
@@ -1594,7 +1600,8 @@ private fun DuplexWorkflowScreen(
                     Text("Print one side of each sheet first. Wait for all sheets to come out.", color = muted)
                     DuplexIllustration("front")
                     DuplexNotice("Before printing", "Choose your printer. Keep Copies at 1 and Pages set to All in Android's print screen.")
-                    Text("Front pass: " + pages.filterIndexed { index, _ -> index % 2 == 0 }.joinToString(), style = MaterialTheme.typography.bodySmall)
+                    val frontPages = DuplexPlan.pages(pageCount, PageSide.FRONT, PageOrder.NORMAL).map { it + 1 }.filter { it in pages }
+                    Text("Front pass: " + frontPages.joinToString(), style = MaterialTheme.typography.bodySmall)
                 }
                 2 -> {
                     Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
@@ -1660,7 +1667,20 @@ private fun DuplexWorkflowScreen(
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Customize", style = MaterialTheme.typography.headlineSmall)
                 Text("Colour, page direction, paper size and fit options can be adjusted in the print settings.")
-                Button(onClick = { showCustomize = false; onCustomize() }, modifier = Modifier.fillMaxWidth()) { Text("Open advanced settings") }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Black & white", Modifier.weight(1f))
+                    Switch(checked = grayscale, onCheckedChange = onGrayscaleChange)
+                }
+                Text("Pages per sheet", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 4).forEach { count -> FilterChip(selected = pagesPerSheet == count, onClick = { onPagesPerSheetChange(count) }, enabled = !bookletMode, label = { Text(count.toString()) }) }
+                }
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Booklet layout", Modifier.weight(1f))
+                    Switch(checked = bookletMode, onCheckedChange = onBookletChange)
+                }
+                Text("Paper size and print quality are selected in Android's printer preview.", style = MaterialTheme.typography.bodySmall, color = muted)
+                Button(onClick = { showCustomize = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
             }
         }
     }
