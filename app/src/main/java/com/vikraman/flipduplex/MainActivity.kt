@@ -853,113 +853,176 @@ private fun FlipLauncherScreen(
     val ink = androidx.compose.ui.graphics.Color(0xFF202127)
     val muted = androidx.compose.ui.graphics.Color(0xFF555963)
     val blue = androidx.compose.ui.graphics.Color(0xFF2456A6)
-    var menuExpanded by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val closeDrawer: (() -> Unit) -> Unit = { action ->
+        scope.launch { drawerState.close(); action() }
+    }
 
-    Column(
-        Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFFAFAFC))
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                modifier = Modifier.width(300.dp),
+                drawerContainerColor = androidx.compose.ui.graphics.Color(0xFFF2F3F9)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 22.dp, top = 28.dp, bottom = 22.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = blue, modifier = Modifier.size(48.dp)) {
+                        Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            Text("▤", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineMedium)
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("FlipDuplex", style = MaterialTheme.typography.titleLarge, color = ink)
+                        Text("Print on both sides", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                }
+                NavigationDrawerItem(
+                    label = { Text("Print") },
+                    selected = true,
+                    onClick = { closeDrawer(onPrint) },
+                    icon = { Text("▣") },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Open a file") },
+                    selected = false,
+                    onClick = { closeDrawer(onOpenFile) },
+                    icon = { Text("▤") },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Choose photos") },
+                    selected = false,
+                    onClick = { closeDrawer(onChoosePhotos) },
+                    icon = { Text("▧") },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                HorizontalDivider(Modifier.padding(vertical = 14.dp, horizontal = 18.dp))
+                NavigationDrawerItem(
+                    label = { Text("History") },
+                    selected = false,
+                    onClick = { closeDrawer(onHistory) },
+                    icon = { Text("◷") },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("Settings") },
+                    selected = false,
+                    onClick = { closeDrawer(onSettings) },
+                    icon = { Text("⚙") },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                NavigationDrawerItem(
+                    label = { Text("About") },
+                    selected = false,
+                    onClick = { closeDrawer(onAbout) },
+                    icon = { Text("●") },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "Files stay on this phone. No account, no ads.",
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 22.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
+            }
+        }
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 24.dp, bottom = 8.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
+        Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFFAFAFC))) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { scope.launch { drawerState.open() } }) {
                     Text("☰", style = MaterialTheme.typography.headlineMedium, color = ink)
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    DropdownMenuItem(text = { Text("Print workspace") }, onClick = { menuExpanded = false; onPrint() }, leadingIcon = { Text("▣") })
-                    DropdownMenuItem(text = { Text("History") }, onClick = { menuExpanded = false; onHistory() }, leadingIcon = { Text("◷") })
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; onSettings() }, leadingIcon = { Text("⚙") })
-                    DropdownMenuItem(text = { Text("About") }, onClick = { menuExpanded = false; onAbout() }, leadingIcon = { Text("●") })
-                }
+                Spacer(Modifier.width(8.dp))
+                Text("FlipDuplex", style = MaterialTheme.typography.titleLarge, color = ink)
             }
-            Spacer(Modifier.width(12.dp))
-            Text("FlipPrint", style = MaterialTheme.typography.headlineMedium, color = ink)
-        }
 
-        Column(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(Modifier.size(width = 230.dp, height = 250.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                // A lightweight, native illustration of a stack of pages being turned.
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                    val scale = size.minDimension / 250f
-                    val stroke = 4.5f * scale
-                    val page = androidx.compose.ui.graphics.Color(0xFF2456A6)
-                    val line = androidx.compose.ui.graphics.Color(0xFF9AA1AE)
-                    val left = size.width * 0.16f
-                    val top = size.height * 0.08f
-                    val w = size.width * 0.68f
-                    val h = size.height * 0.82f
-                    drawRoundRect(page, androidx.compose.ui.geometry.Offset(left + 20f * scale, top + 20f * scale), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(15f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                    drawRoundRect(page, androidx.compose.ui.geometry.Offset(left + 10f * scale, top + 10f * scale), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(15f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                    drawRoundRect(page, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(15f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                    repeat(4) { i ->
-                        drawLine(line, androidx.compose.ui.geometry.Offset(left + 28f * scale, top + (57f + i * 18f) * scale), androidx.compose.ui.geometry.Offset(left + w - 25f * scale, top + (57f + i * 18f) * scale), strokeWidth = 8f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                    }
-                    val arcRect = androidx.compose.ui.geometry.Offset(left + 88f * scale, top + 95f * scale)
-                    drawArc(androidx.compose.ui.graphics.Color(0xFF9B510B), 35f, 285f, false, arcRect, androidx.compose.ui.geometry.Size(95f * scale, 95f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                    drawLine(androidx.compose.ui.graphics.Color(0xFF9B510B), androidx.compose.ui.geometry.Offset(left + 176f * scale, top + 99f * scale), androidx.compose.ui.geometry.Offset(left + 194f * scale, top + 101f * scale), strokeWidth = 7f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawLine(androidx.compose.ui.graphics.Color(0xFF9B510B), androidx.compose.ui.geometry.Offset(left + 176f * scale, top + 99f * scale), androidx.compose.ui.geometry.Offset(left + 185f * scale, top + 116f * scale), strokeWidth = 7f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            Text("Print on both sides", style = MaterialTheme.typography.headlineMedium, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Spacer(Modifier.height(18.dp))
-            Text(
-                "Choose a PDF or photos. We guide you through each step.",
-                style = MaterialTheme.typography.titleLarge,
-                color = muted,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
-            Spacer(Modifier.height(30.dp))
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = androidx.compose.ui.graphics.Color(0xFFF1F2F7),
-                border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFC8CAD3))
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Row(Modifier.padding(vertical = 18.dp, horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text("▣", style = MaterialTheme.typography.headlineMedium, color = blue)
-                        Text("Print fronts", color = muted, style = MaterialTheme.typography.bodyLarge)
+                Box(Modifier.size(width = 210.dp, height = 220.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val scale = size.minDimension / 250f
+                        val stroke = 4.5f * scale
+                        val page = blue
+                        val line = androidx.compose.ui.graphics.Color(0xFF9AA1AE)
+                        val left = size.width * 0.16f
+                        val top = size.height * 0.08f
+                        val w = size.width * 0.68f
+                        val h = size.height * 0.82f
+                        drawRoundRect(page, androidx.compose.ui.geometry.Offset(left + 20f * scale, top + 20f * scale), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(15f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawRoundRect(page, androidx.compose.ui.geometry.Offset(left + 10f * scale, top + 10f * scale), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(15f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawRoundRect(page, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(15f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        repeat(4) { i ->
+                            drawLine(line, androidx.compose.ui.geometry.Offset(left + 28f * scale, top + (57f + i * 18f) * scale), androidx.compose.ui.geometry.Offset(left + w - 25f * scale, top + (57f + i * 18f) * scale), strokeWidth = 8f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        }
+                        val arcRect = androidx.compose.ui.geometry.Offset(left + 88f * scale, top + 95f * scale)
+                        drawArc(androidx.compose.ui.graphics.Color(0xFF9B510B), 35f, 285f, false, arcRect, androidx.compose.ui.geometry.Size(95f * scale, 95f * scale), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 7f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        drawLine(androidx.compose.ui.graphics.Color(0xFF9B510B), androidx.compose.ui.geometry.Offset(left + 176f * scale, top + 99f * scale), androidx.compose.ui.geometry.Offset(left + 194f * scale, top + 101f * scale), strokeWidth = 7f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(androidx.compose.ui.graphics.Color(0xFF9B510B), androidx.compose.ui.geometry.Offset(left + 176f * scale, top + 99f * scale), androidx.compose.ui.geometry.Offset(left + 185f * scale, top + 116f * scale), strokeWidth = 7f * scale, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     }
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text("⟳", style = MaterialTheme.typography.headlineMedium, color = blue)
-                        Text("Turn paper", color = muted, style = MaterialTheme.typography.bodyLarge)
-                    }
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                        Text("▣", style = MaterialTheme.typography.headlineMedium, color = blue)
-                        Text("Print backs", color = muted, style = MaterialTheme.typography.bodyLarge)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Print on both sides", style = MaterialTheme.typography.headlineSmall, color = ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Choose a PDF or photos. Print single-sided or follow the guided steps to print both sides.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = muted,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(24.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    color = androidx.compose.ui.graphics.Color(0xFFF1F2F7),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFFC8CAD3))
+                ) {
+                    Row(Modifier.padding(vertical = 14.dp, horizontal = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        listOf("Print fronts", "Turn paper", "Print backs").forEachIndexed { index, label ->
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text(listOf("▣", "⟳", "▣")[index], style = MaterialTheme.typography.headlineMedium, color = blue)
+                                Text(label, color = muted, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        Column(
-            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFFE9EDF6)).padding(horizontal = 22.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Button(
-                onClick = onOpenFile,
-                modifier = Modifier.fillMaxWidth().height(66.dp),
-                shape = MaterialTheme.shapes.extraLarge
+            Column(
+                Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xFFE9EDF6)).padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("▤   Choose a file", style = MaterialTheme.typography.titleLarge)
-            }
-            OutlinedButton(
-                onClick = onChoosePhotos,
-                modifier = Modifier.fillMaxWidth().height(66.dp),
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                Text("▧   Choose photos", style = MaterialTheme.typography.titleLarge)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("▣", color = muted)
-                Spacer(Modifier.width(10.dp))
-                Text("Files stay on this phone. No account, no ads.", color = muted, style = MaterialTheme.typography.bodyMedium)
+                Button(
+                    onClick = onOpenFile,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text("▤   Choose a file", style = MaterialTheme.typography.titleMedium)
+                }
+                OutlinedButton(
+                    onClick = onChoosePhotos,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = MaterialTheme.shapes.extraLarge
+                ) {
+                    Text("▧   Choose photos", style = MaterialTheme.typography.titleMedium)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("▣", color = muted)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Files stay on this phone. No account, no ads.", color = muted, style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
     }
