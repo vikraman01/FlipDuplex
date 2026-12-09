@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
     private var currentPage by mutableStateOf("home")
     private var profileName by mutableStateOf("My printer")
     private val savedProfiles = mutableStateListOf<String>()
+    private var printPresetName by mutableStateOf("College notes")
+    private val savedPrintPresets = mutableStateListOf<String>()
 
     private val prefs by lazy { getSharedPreferences("printer_profile", Context.MODE_PRIVATE) }
 
@@ -119,6 +121,7 @@ class MainActivity : ComponentActivity() {
         calibrated = prefs.getBoolean("calibrated", false)
         prefs.getString("history", "")?.lineSequence()?.filter { it.isNotBlank() }?.take(12)?.forEach { printHistory.add(it) }
         prefs.getStringSet("profiles", emptySet())?.sorted()?.forEach { savedProfiles.add(it) }
+        prefs.getStringSet("printPresets", emptySet())?.sorted()?.forEach { savedPrintPresets.add(it) }
         profileName = prefs.getString("activeProfile", "My printer") ?: "My printer"
         backOrder = if (prefs.getString("backOrder", "REVERSE") == "NORMAL") PageOrder.NORMAL else PageOrder.REVERSE
         exitChoice = if (prefs.getString("exit", "FRONT") == "TOP") PaperExit.TOP else PaperExit.FRONT
@@ -234,6 +237,11 @@ class MainActivity : ComponentActivity() {
                             history = printHistory.toList(),
                             profileName = profileName,
                             savedProfiles = savedProfiles.toList(),
+                            printPresetName = printPresetName,
+                            savedPrintPresets = savedPrintPresets.toList(),
+                            onPrintPresetNameChange = { printPresetName = it },
+                            onSavePrintPreset = { savePrintPreset() },
+                            onSelectPrintPreset = { loadPrintPreset(it) },
                             onProfileNameChange = { profileName = it },
                             onSaveProfile = { savePrinterProfile() },
                             onSelectProfile = { loadPrinterProfile(it) },
@@ -289,6 +297,49 @@ class MainActivity : ComponentActivity() {
             null
         )
         status = if (front) "Calibration front test sent to Android print service." else "Calibration back test sent to Android print service."
+    }
+
+    private fun savePrintPreset() {
+        val cleanName = printPresetName.trim().take(40)
+        if (cleanName.isBlank()) {
+            status = "Enter a name for the print preset."
+            return
+        }
+        val encoded = listOf(
+            pdfPagesPerSheet.coerceIn(1, 4).toString(),
+            grayscalePdf.toString(),
+            bookletMode.toString(),
+            photoPaper,
+            photoLandscape.toString(),
+            photosPerSheet.coerceIn(1, 4).toString(),
+            photoMargin.coerceIn(0, 15).toString()
+        ).joinToString("|")
+        val names = (prefs.getStringSet("printPresets", emptySet()) ?: emptySet()).toMutableSet().apply { add(cleanName) }
+        prefs.edit()
+            .putString("printPreset:$cleanName", encoded)
+            .putStringSet("printPresets", names)
+            .apply()
+        if (!savedPrintPresets.contains(cleanName)) savedPrintPresets.add(cleanName)
+        printPresetName = cleanName
+        status = "Saved print preset: $cleanName"
+    }
+
+    private fun loadPrintPreset(name: String) {
+        val values = prefs.getString("printPreset:$name", null)?.split("|") ?: return
+        if (values.size != 7) {
+            status = "This print preset is incomplete and could not be loaded."
+            return
+        }
+        pdfPagesPerSheet = values[0].toIntOrNull()?.coerceIn(1, 4) ?: 1
+        grayscalePdf = values[1].toBooleanStrictOrNull() ?: false
+        bookletMode = values[2].toBooleanStrictOrNull() ?: false
+        if (bookletMode) pdfPagesPerSheet = 1
+        photoPaper = values[3].takeIf { it in setOf("A4", "A5", "4×6") } ?: "A4"
+        photoLandscape = values[4].toBooleanStrictOrNull() ?: false
+        photosPerSheet = values[5].toIntOrNull()?.coerceIn(1, 4) ?: 1
+        photoMargin = values[6].toIntOrNull()?.coerceIn(0, 15) ?: 5
+        printPresetName = name
+        status = "Applied print preset: $name. Page selection and printer calibration were left unchanged."
     }
 
     private fun savePrinterProfile() {
@@ -471,6 +522,11 @@ private fun FlipDuplexScreen(
     history: List<String>,
     profileName: String,
     savedProfiles: List<String>,
+    printPresetName: String,
+    savedPrintPresets: List<String>,
+    onPrintPresetNameChange: (String) -> Unit,
+    onSavePrintPreset: () -> Unit,
+    onSelectPrintPreset: (String) -> Unit,
     onProfileNameChange: (String) -> Unit,
     onSaveProfile: () -> Unit,
     onSelectProfile: (String) -> Unit,
@@ -533,6 +589,37 @@ private fun FlipDuplexScreen(
                 Button(onClick = onCalibrate, modifier = Modifier.fillMaxWidth()) {
                     Text(if (calibrated) "Review printer setup" else "Set up your printer")
                 }
+            }
+        }
+
+        SectionHeading("Print presets", "Save reusable PDF and photo layout settings")
+        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = printPresetName,
+                    onValueChange = onPrintPresetNameChange,
+                    label = { Text("Preset name") },
+                    placeholder = { Text("e.g. College notes, Booklet, Photo prints") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = onSavePrintPreset, modifier = Modifier.fillMaxWidth()) {
+                    Text("Save current print settings")
+                }
+                if (savedPrintPresets.isNotEmpty()) {
+                    Text("APPLY A SAVED PRESET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        savedPrintPresets.forEach { name ->
+                            OutlinedButton(
+                                onClick = { onSelectPrintPreset(name) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(name, modifier = Modifier.weight(1f)) }
+                        }
+                    }
+                } else {
+                    Text("No presets saved yet. Save your current layout to reuse it next time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("Presets include PDF pages-per-sheet, grayscale, booklet mode and photo layout. They do not change the selected document, page range or printer calibration.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
