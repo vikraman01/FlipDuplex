@@ -661,6 +661,7 @@ private fun FlipDuplexScreen(
 ) {
     val navy = androidx.compose.ui.graphics.Color(0xFF142B4A)
     val blue = MaterialTheme.colorScheme.primary
+    var selectedTool by remember { mutableStateOf("print") }
     val bookletSheets = remember(pageRange, pageCount, bookletMode) {
         if (bookletMode) buildBookletPreview(pageRange, pageCount) else emptyList()
     }
@@ -708,6 +709,12 @@ private fun FlipDuplexScreen(
             }
         }
 
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("print" to "Print", "pdf" to "PDF tools", "duplex" to "Duplex", "printer" to "Printer").forEach { (key, label) ->
+                FilterChip(selected = selectedTool == key, onClick = { selectedTool = key }, label = { Text(label) })
+            }
+        }
+        if (selectedTool == "printer") {
         SectionHeading("Print presets", "Save reusable PDF and photo layout settings")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -757,6 +764,8 @@ private fun FlipDuplexScreen(
             }
         }
 
+        }
+        if (selectedTool == "print") {
         SectionHeading("Choose what to print", "Select a document or a set of photos")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -811,7 +820,9 @@ private fun FlipDuplexScreen(
         }
 
         if (pageThumbnails.isNotEmpty()) {
-            SectionHeading("Page preview", "Tap thumbnails to include or exclude pages")
+            }
+        if (selectedTool == "pdf") {
+        SectionHeading("Page preview", "Tap thumbnails to include or exclude pages")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(visualPageOrder.mapNotNull { number -> pageThumbnails.firstOrNull { it.first == number } }, key = { it.first }) { item ->
                     val selected = selectedPreviewPages.isEmpty() || selectedPreviewPages.contains(item.first)
@@ -976,6 +987,8 @@ private fun FlipDuplexScreen(
             }
         }
 
+        }
+        if (selectedTool == "print") {
         SectionHeading("Single-sided printing", "Print selected pages on one side only")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -988,6 +1001,8 @@ private fun FlipDuplexScreen(
             }
         }
 
+        }
+        if (selectedTool == "duplex") {
         SectionHeading("Manual duplex", "Print both sides using two simple passes")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1026,6 +1041,7 @@ private fun FlipDuplexScreen(
             }
         }
 
+        }
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Activity", style = MaterialTheme.typography.titleMedium)
