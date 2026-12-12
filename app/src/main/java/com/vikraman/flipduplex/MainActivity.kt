@@ -1927,7 +1927,7 @@ private fun DuplexWorkflowScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = pageRange == "All pages", onClick = { requestDuplexChange("page selection") { onPagePreset("all") } }, label = { Text("All pages") })
+                                FilterChip(selected = pageRange == "All pages", onClick = { onPagePreset("all") }, label = { Text("All pages") })
                                 FilterChip(selected = pageRange != "All pages", onClick = { onPageRangeChange("1-" + pageCount.coerceAtLeast(1)) }, label = { Text("Choose pages") })
                             }
                             OutlinedTextField(value = pageRange, onValueChange = onPageRangeChange, label = { Text("Page range") }, placeholder = { Text("1-5, 8, 10-12") }, singleLine = true, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth())
