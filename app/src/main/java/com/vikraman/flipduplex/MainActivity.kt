@@ -1638,7 +1638,8 @@ private fun DuplexWorkflowScreen(
                         DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.FRONT)
                             .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
                     } else {
-                        DuplexPlan.pages(pageCount, PageSide.FRONT, PageOrder.NORMAL).map { it + 1 }.filter { it in pages }.joinToString()
+                        DuplexPlan.pagesForSelection(pageCount, PageSide.FRONT, PageOrder.NORMAL, pages.toSet(), pagesPerSheet)
+                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
                     }
                     Text("Front pass: " + frontPages, style = MaterialTheme.typography.bodySmall)
                 }
@@ -1674,7 +1675,8 @@ private fun DuplexWorkflowScreen(
                         DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.BACK, backOrder)
                             .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
                     } else {
-                        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet(), pagesPerSheet).joinToString { (it + 1).toString() }
+                        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet(), pagesPerSheet)
+                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
                     }
                     Text("Back pass: " + backPages, style = MaterialTheme.typography.bodySmall, color = muted)
                     Text("Back-page order", style = MaterialTheme.typography.titleMedium)
