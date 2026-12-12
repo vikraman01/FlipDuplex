@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
     private var frontPassJob: PrintJob? = null
+    private var frontPassOverrideAllowed by mutableStateOf(false)
     private var frontPassSnapshot: DuplexPassSettings? = null
     private var frontPassInvalidationReason by mutableStateOf<String?>(null)
     private var wizardOpen by mutableStateOf(false)
@@ -553,6 +554,7 @@ class MainActivity : ComponentActivity() {
         }
         frontPassStarted = false
         frontPassJob = null
+        frontPassOverrideAllowed = false
     }
 
     private fun currentFrontPassDifferences(): List<String> =
@@ -582,14 +584,16 @@ class MainActivity : ComponentActivity() {
                 true
             }
             job.isCancelled -> {
-                invalidateFrontPass("The front print job was cancelled.")
-                status = "The front print job was cancelled. Restart the front pass before printing backs."
-                false
+                frontPassOverrideAllowed = true
+                frontPassInvalidationReason = "Android reports that the front print job was cancelled. Some pages may already have printed. Check the paper stack carefully before deciding whether to continue."
+                status = "Front print job cancelled. You can restart the fronts or review the warning and continue with the backs if the printed stack is usable."
+                true
             }
             job.isFailed -> {
-                invalidateFrontPass("The front print job failed.")
-                status = "The front print job failed. Resolve the printer error and restart the front pass."
-                false
+                frontPassOverrideAllowed = true
+                frontPassInvalidationReason = "Android reports that the front print job failed. The printer may have printed some pages before the failure. Check the paper stack carefully before deciding whether to continue."
+                status = "Front print job failed. You can restart the fronts or review the warning and continue with the backs if the printed stack is usable."
+                true
             }
             job.isBlocked -> {
                 status = "The front print job is blocked by the printer service. Resolve the issue before continuing."
@@ -804,7 +808,10 @@ class MainActivity : ComponentActivity() {
             status = frontPassInvalidationReason ?: "The front-side pass is no longer valid. Print the front sides again before printing backs."
             return false
         }
-        if (side == PageSide.BACK && frontPassJob?.isCompleted != true) {
+        if (side == PageSide.BACK &&
+            frontPassJob?.isCompleted != true &&
+            !frontPassOverrideAllowed
+        ) {
             status = "Android has not confirmed that the front print job completed. Wait for it to finish before printing backs."
             return false
         }
@@ -853,11 +860,13 @@ class MainActivity : ComponentActivity() {
             frontPassJob = submittedJob
             frontPassSnapshot = currentDuplexPassSettings()
             frontPassInvalidationReason = null
+            frontPassOverrideAllowed = false
             frontPassStarted = true
             status = "Front-side print dialog opened. The back pass unlocks only after Android reports this job complete."
         } else {
             frontPassStarted = false
             frontPassJob = null
+            frontPassOverrideAllowed = false
             frontPassSnapshot = null
             frontPassInvalidationReason = null
             status = "Back-side print dialog opened. This duplex pass is now consumed; start a new front pass before printing backs again."
@@ -1938,7 +1947,10 @@ private fun DuplexWorkflowScreen(
                     DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. The app checks that Android's print service reports the front job as completed before unlocking the back pass.")
                     if (!frontPassStarted) {
                         DuplexNotice("Front pass unavailable", frontPassWarning)
-                    } else if (frontPassDifferences.isNotEmpty()) {
+                    } else if (frontPassInvalidationReason != null || frontPassDifferences.isNotEmpty()) {
+                        DuplexNotice("Front print needs attention", frontPassWarning + "\n\nCheck the printed sheets before continuing.")
+                    }
+                    if (frontPassDifferences.isNotEmpty()) {
                         DuplexNotice("Settings have changed", "The front pages were printed with different settings. You can still continue, but check that the physical paper stack matches the back-side layout.\n\n" + frontPassDifferences.joinToString("\n") { "• $it" })
                     }
                     DuplexIllustration(listOf("remove", "flip", "reload")[guideStep])
@@ -1967,8 +1979,11 @@ private fun DuplexWorkflowScreen(
                     Text("Check that the paper is reloaded correctly, then print.", color = muted)
                     if (!frontPassStarted) {
                         DuplexNotice("Front pass unavailable", frontPassWarning)
-                    } else if (frontPassDifferences.isNotEmpty()) {
-                        DuplexNotice("Check before printing backs", "The back pass will use the current settings, which differ from the front pass. You may continue after reviewing these changes.\n\n" + frontPassDifferences.joinToString("\n") { "• $it" })
+                    } else if (frontPassInvalidationReason != null || frontPassDifferences.isNotEmpty()) {
+                        DuplexNotice("Check before printing backs", frontPassWarning + "\n\nYou can continue if the physical stack is suitable.")
+                    }
+                    if (frontPassDifferences.isNotEmpty()) {
+                        DuplexNotice("Settings have changed", "The back pass will use the current settings, which differ from the front pass. You may continue after reviewing these changes.\n\n" + frontPassDifferences.joinToString("\n") { "• $it" })
                     }
                     DuplexIllustration("back")
                     val backPages = if (bookletMode) {
@@ -2010,7 +2025,7 @@ private fun DuplexWorkflowScreen(
                             0 -> step = 1
                             1 -> if (onPrintFront()) { frontPrintConfirmed = false; paperReloaded = false; step = 2 }
                             2 -> if (frontPassStarted && frontPrintConfirmed && paperReloaded && onConfirmFrontPrint()) step = 3
-                            3 -> if (frontPassDifferences.isNotEmpty()) {
+                            3 -> if (frontPassDifferences.isNotEmpty() || frontPassInvalidationReason != null) {
                                 showBackPassWarning = true
                             } else if (onPrintBack()) {
                                 step = 4
@@ -2031,10 +2046,16 @@ private fun DuplexWorkflowScreen(
     if (showBackPassWarning) {
         AlertDialog(
             onDismissRequest = { showBackPassWarning = false },
-            title = { Text("Print back sides with changed settings?") },
+            title = { Text(if (frontPassInvalidationReason != null) "Continue after front print issue?" else "Print back sides with changed settings?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("The front pages have already been printed. The back pass will use the current settings, so the two sides may not line up or correspond page-for-page.")
+                    Text(
+                        frontPassInvalidationReason
+                            ?: "The front pages have already been printed. The back pass will use the current settings, so the two sides may not line up or correspond page-for-page."
+                    )
+                    if (frontPassInvalidationReason != null) {
+                        Text("If the job was cancelled or failed, some sheets may be missing or partially printed. Continuing may produce incomplete or misaligned pages.", style = MaterialTheme.typography.bodySmall)
+                    }
                     frontPassDifferences.forEach { difference ->
                         Text("• $difference", style = MaterialTheme.typography.bodySmall)
                     }
@@ -2045,7 +2066,7 @@ private fun DuplexWorkflowScreen(
                 TextButton(onClick = {
                     showBackPassWarning = false
                     if (onPrintBack()) step = 4
-                }) { Text("Print backs anyway") }
+                }) { Text(if (frontPassInvalidationReason != null) "Continue to back sides" else "Print backs anyway") }
             },
             dismissButton = {
                 Row {
