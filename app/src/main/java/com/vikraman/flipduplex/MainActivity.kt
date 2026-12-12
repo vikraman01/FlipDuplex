@@ -207,7 +207,11 @@ class MainActivity : ComponentActivity() {
             pageRotations.clear()
             deletedPdfPages.clear()
             pageRange = "All pages"
-            if (frontPassSnapshot != null && previousSelection != "All pages" && frontPassSnapshot.pageSelection != previousSelection) {
+            val previousPassSnapshot = frontPassSnapshot
+            if (previousPassSnapshot != null &&
+                previousSelection != "All pages" &&
+                previousPassSnapshot.pageSelection != previousSelection
+            ) {
                 frontPassInvalidationReason = "The page selection was reset when a new PDF was opened."
             }
             status = "Opening PDF and preparing page previews…"
@@ -1312,6 +1316,7 @@ private fun FlipDuplexScreen(
             onInvalidateFrontPass = onInvalidateFrontPass,
             paperExit = paperExit,
             paperInput = paperInput,
+            outputSide = outputSide,
             backOrientation = backOrientation, backOrder = backOrder,
             grayscale = grayscalePdf, pagesPerSheet = pdfPagesPerSheet, bookletMode = bookletMode,
             onGrayscaleChange = { value -> requestDuplexChange("grayscale setting") { onGrayscalePdf(value) } },
