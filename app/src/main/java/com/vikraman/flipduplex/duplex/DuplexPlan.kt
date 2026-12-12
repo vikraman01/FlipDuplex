@@ -38,11 +38,24 @@ object DuplexPlan {
         selectedPages: Set<Int>,
         pagesPerSheet: Int = 1
     ): List<Int> {
-        val selected = pages(pageCount, side, PageOrder.NORMAL).filter { it + 1 in selectedPages }
         val sheetSize = pagesPerSheet.coerceIn(1, 4)
-        return if (side == PageSide.BACK && order == PageOrder.REVERSE) {
-            selected.chunked(sheetSize).asReversed().flatten()
-        } else selected
+        val frontPages = pages(pageCount, PageSide.FRONT, PageOrder.NORMAL).filter { it + 1 in selectedPages }
+        val backPages = pages(pageCount, PageSide.BACK, PageOrder.NORMAL).filter { it + 1 in selectedPages }
+        val targetSheets = maxOf(
+            (frontPages.size + sheetSize - 1) / sheetSize,
+            (backPages.size + sheetSize - 1) / sheetSize
+        )
+        val selected = if (side == PageSide.FRONT) frontPages else backPages
+        val groups = selected.chunked(sheetSize).map { it.toMutableList().apply {
+            while (size < sheetSize) add(-1)
+        } }.toMutableList()
+        if (side == PageSide.BACK && order == PageOrder.REVERSE) groups.reverse()
+        while (groups.size < targetSheets) {
+            val blankSheet = MutableList(sheetSize) { -1 }
+            if (side == PageSide.BACK && order == PageOrder.REVERSE) groups.add(0, blankSheet)
+            else groups.add(blankSheet)
+        }
+        return groups.flatten()
     }
 
     /** A regular manual-duplex job needs content for both physical sides. */
