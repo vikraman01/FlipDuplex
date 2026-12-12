@@ -56,7 +56,9 @@ class PdfPassPrintAdapter(
         val requested = (0 until outputPageCount).filter { index -> pages.any { index in it.start..it.end } }
         if (requested.isEmpty()) { callback.onWriteFinished(emptyArray()); return }
         val document = PdfDocument()
-        val bitmapPaint = Paint().apply {
+        val bitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isFilterBitmap = true
+            isDither = true
             if (grayscale) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
         }
         try {
