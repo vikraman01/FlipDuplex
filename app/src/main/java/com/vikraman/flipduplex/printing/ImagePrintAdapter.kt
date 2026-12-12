@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.media.ExifInterface
 import android.graphics.Rect
 import android.graphics.pdf.PdfDocument
@@ -147,7 +148,11 @@ class ImagePrintAdapter(
                             val drawHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
                             val x = left + (cellWidth - drawWidth) / 2
                             val y = top + (cellHeight - drawHeight) / 2
-                            page.canvas.drawBitmap(bitmap, null, Rect(x, y, x + drawWidth, y + drawHeight), null)
+                            val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                isFilterBitmap = true
+                                isDither = true
+                            }
+                            page.canvas.drawBitmap(bitmap, null, Rect(x, y, x + drawWidth, y + drawHeight), photoPaint)
                         } finally {
                             bitmap.recycle()
                         }
