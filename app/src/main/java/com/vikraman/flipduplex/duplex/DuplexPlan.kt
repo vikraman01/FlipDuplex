@@ -46,7 +46,11 @@ object DuplexPlan {
      * Imposes zero-based source pages onto booklet sheets. Missing pages are -1
      * and become blank slots. Each physical sheet contributes two pages per side.
      */
-    fun bookletImposition(sourcePages: List<Int>, side: PageSide): List<Int> {
+    fun bookletImposition(
+        sourcePages: List<Int>,
+        side: PageSide,
+        order: PageOrder = PageOrder.NORMAL
+    ): List<Int> {
         if (sourcePages.isEmpty()) return emptyList()
         val padded = sourcePages.toMutableList()
         while (padded.size % 4 != 0) padded.add(-1)
@@ -62,6 +66,9 @@ object DuplexPlan {
                 imposed.add(padded[padded.lastIndex - offset - 1])
             }
         }
-        return imposed
+        // Reverse complete two-page sheet pairs, never the left/right order within a sheet.
+        return if (side == PageSide.BACK && order == PageOrder.REVERSE) {
+            imposed.chunked(2).asReversed().flatten()
+        } else imposed
     }
 }
