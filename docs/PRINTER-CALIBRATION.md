@@ -2,27 +2,37 @@
 
 ## Calibration
 
-Run **Set up printer** from the home screen. The calibration flow is intended to be performed once for each printer/paper-feed configuration.
+Run **Set up printer** from the home screen. Calibration is specific to a printer and paper-feed configuration.
 
-1. Select whether paper exits at the top or front-bottom and whether paper is loaded from the rear or front.
-2. Print the two-sheet test. In the Android print dialog, use one copy and all pages.
+1. Select where paper exits and which tray is used for loading.
+2. Print the front calibration sheets. In Android's print dialog, use one copy and all pages.
 3. Identify whether the printed side is facing up or down in the output tray.
-4. Follow the five on-screen handling prompts. Keep the sheets in their original order and note the TOP edge.
-5. Print the back test pages (2 and 4), inspect the reverse of the sheet with 1 on its front, then record whether the back is upright or upside down and whether its number is 2 or 4.
-6. Save the profile. If the number on the back of sheet 1 is 4, the app reverses the even-page sequence; if it is 2, it uses normal even-page sequence. If the back is upside down, the back-pass PDF pages are rotated 180 degrees.
+4. Follow the on-screen instructions. Keep the sheets in their original order and note the marked TOP edge.
+5. Print the back calibration sheets (2 and 4). Inspect the reverse of the sheet with 1 on its front.
+6. Record whether the back is upright or upside down and whether its number is 2 or 4.
+7. Save the profile. If the back of page 1 shows 4, the app uses reverse back-pass sheet order; if it shows 2, it uses normal order. If the back is upside down, the app rotates the entire composed back-side sheet by 180°.
 
-The current profile is stored locally in Android SharedPreferences. Re-run calibration if you change printer, paper tray, paper orientation, or driver settings.
+The front and back calibration sheets are labeled separately. Profiles and their calibration state are stored locally. Re-run calibration after changing the printer, tray, paper orientation or driver settings.
 
 ## Printing a document
 
-1. Select a PDF.
-2. Start the front-side pass. The app sends odd-numbered PDF pages in ascending order.
-3. Wait for the print job to finish. Collect the whole stack and follow the saved feed/flip directions.
-4. Start the back-side pass. The app uses the calibrated even-page order and optional 180-degree rotation.
+1. Select a PDF and choose the pages to print.
+2. Choose single-sided printing or enter the guided duplex workflow.
+3. For ordinary duplex, at least one odd and one even page must be selected. Missing final back sides are padded with blank slots so the two passes keep the same physical sheet count.
+4. Select 1-up, 2-up or 4-up, grayscale, or booklet mode as required.
+5. Print the front pass and wait for the job to finish.
+6. Follow the saved paper-handling instructions and reload the complete stack.
+7. Confirm that front printing has finished and that the stack is reloaded before the back pass is enabled.
+
+Changing the PDF page selection, N-up setting, booklet mode, grayscale option, back-page order or printer calibration invalidates the previous front pass. Reset the workflow and print the front sides again before printing backs.
+
+## Booklet mode
+
+Booklet mode pads the chosen page sequence to a multiple of four and imposes two page positions on each side of a landscape sheet. It supports multiple sheets and can reverse the order of complete back-side sheet pairs without reversing the left/right positions within a sheet. A very short booklet can have an entirely blank reverse side; that blank side is intentionally printed as a blank sheet.
 
 ## Important limitations
 
-- The Android system print service performs the actual printer communication. The app does not implement Epson's proprietary network protocol.
-- Paper-feed behavior can vary with paper size, tray, driver settings, and print-service UI. Always test with a short document before printing a large or important file.
-- The calibration choices are user-observed; the app cannot physically sense the paper orientation.
-- Epson L3250 support remains a target for hands-on testing, not a verified compatibility claim.
+- Android's system Print Framework performs printer communication. FlipDuplex guides paper handling but does not directly control the printer or confirm physical completion.
+- The calibration result is based on the user's observation. The app cannot sense paper orientation or detect whether a print job was cancelled.
+- Keep copies at 1 in the Android print dialog and use the same printer, paper size and driver settings for both passes.
+- Always test with a short document before printing a large or important file. Epson L3250 compatibility remains subject to physical testing.
