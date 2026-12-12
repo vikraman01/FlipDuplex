@@ -1646,6 +1646,9 @@ private fun DuplexWorkflowScreen(
                 2 -> {
                     Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
                     DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. Confirm the front pass has finished before continuing.")
+                    if (!frontPassStarted) {
+                        DuplexNotice("Front pass needs restarting", "The document or print settings changed after the front pass. Reset this workflow and print the front sides again.")
+                    }
                     DuplexIllustration(listOf("remove", "flip", "reload")[guideStep])
                     Text(listOf("Take the complete stack from the printer. Keep the sheets in the same order.", "Turn the stack over as shown. Do not shuffle individual sheets.", "Reload the stack into the " + (if (paperInput == PaperInput.BACK) "rear" else "front") + " tray, with the correct edge first.")[guideStep], style = MaterialTheme.typography.titleMedium)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1670,6 +1673,9 @@ private fun DuplexWorkflowScreen(
                 3 -> {
                     Text("Print the back sides", style = MaterialTheme.typography.headlineMedium)
                     Text("Check that the paper is reloaded correctly, then print.", color = muted)
+                    if (!frontPassStarted) {
+                        DuplexNotice("Back pass locked", "The front pass is no longer valid. Reset the workflow and print the front sides again.")
+                    }
                     DuplexIllustration("back")
                     val backPages = if (bookletMode) {
                         DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.BACK, backOrder)
