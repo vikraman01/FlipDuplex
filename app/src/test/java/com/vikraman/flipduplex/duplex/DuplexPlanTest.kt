@@ -58,4 +58,21 @@ class DuplexPlanTest {
         val selected = (1..8).toSet()
         assertEquals(listOf(1, 3, 5, 7), DuplexPlan.pagesForSelection(8, PageSide.BACK, PageOrder.REVERSE, selected, 4))
     }
+
+    @Test fun oddLengthDocumentPadsMissingBackSideSheet() {
+        val selected = (1..5).toSet()
+        assertEquals(listOf(0, 2, 4), DuplexPlan.pagesForSelection(5, PageSide.FRONT, PageOrder.NORMAL, selected))
+        assertEquals(listOf(-1, 3, 1), DuplexPlan.pagesForSelection(5, PageSide.BACK, PageOrder.REVERSE, selected))
+    }
+
+    @Test fun oddLengthTwoUpDocumentPadsWholeBackSheet() {
+        val selected = (1..5).toSet()
+        assertEquals(listOf(0, 2, 4, -1), DuplexPlan.pagesForSelection(5, PageSide.FRONT, PageOrder.NORMAL, selected, 2))
+        assertEquals(listOf(-1, -1, 1, 3), DuplexPlan.pagesForSelection(5, PageSide.BACK, PageOrder.REVERSE, selected, 2))
+    }
+
+    @Test fun normalBackOrderPadsAtEndToKeepPhysicalSheetCount() {
+        val selected = (1..5).toSet()
+        assertEquals(listOf(1, 3, -1), DuplexPlan.pagesForSelection(5, PageSide.BACK, PageOrder.NORMAL, selected))
+    }
 }
