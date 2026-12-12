@@ -16,8 +16,7 @@ class DuplexPassSettingsTest {
         backOrientation = BackOrientation.RIGHT_WAY_UP,
         paperExit = PaperExit.FRONT,
         paperInput = PaperInput.BACK,
-        outputSide = OutputSide.PRINTED_SIDE_UP,
-        printerProfile = "Epson"
+        outputSide = OutputSide.PRINTED_SIDE_UP
     )
 
     @Test fun unchangedSettingsHaveNoDifferences() {
@@ -65,17 +64,11 @@ class DuplexPassSettingsTest {
         )
     }
 
-    @Test fun reportsBackRotationAndPrinterProfileChanges() {
+    @Test fun reportsBackRotationChanges() {
         val original = baseline()
-        val current = original.copy(
-            backOrientation = BackOrientation.UPSIDE_DOWN,
-            printerProfile = "Office printer"
-        )
+        val current = original.copy(backOrientation = BackOrientation.UPSIDE_DOWN)
         assertEquals(
-            listOf(
-                "Back-side rotation: Normal → 180°",
-                "Printer profile: Epson → Office printer"
-            ),
+            listOf("Back-side rotation: Normal → 180°"),
             original.differencesFrom(current)
         )
     }
