@@ -71,7 +71,8 @@ class MainActivity : ComponentActivity() {
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
     private var frontPassJob: PrintJob? = null
-    private var frontPassHandlingSignature: String? = null
+    private var frontPassSnapshot: DuplexPassSettings? = null
+    private var frontPassInvalidationReason by mutableStateOf<String?>(null)
     private var wizardOpen by mutableStateOf(false)
     private var wizardStep by mutableIntStateOf(0)
     private var guideStep by mutableIntStateOf(0)
@@ -189,8 +190,9 @@ class MainActivity : ComponentActivity() {
             pdfName = uri.lastPathSegment ?: "Selected PDF"
             pdfLoadGeneration += 1
             val loadGeneration = pdfLoadGeneration
-            frontPassStarted = false
-            frontPassJob = null
+            invalidateFrontPass("A different PDF document was selected.")
+            frontPassSnapshot = null
+            frontPassInvalidationReason = null
             pageCount = 0
             pageThumbnails.forEach { if (!it.second.isRecycled) it.second.recycle() }
             pageThumbnails.clear()
@@ -380,9 +382,9 @@ class MainActivity : ComponentActivity() {
                             pdfPagesPerSheet = pdfPagesPerSheet,
                             grayscalePdf = grayscalePdf,
                             bookletMode = bookletMode,
-                            onBookletMode = { if (bookletMode != it) frontPassStarted = false; bookletMode = it; if (it) pdfPagesPerSheet = 1 },
-                            onGrayscalePdf = { if (grayscalePdf != it) frontPassStarted = false; grayscalePdf = it },
-                            onPdfPagesPerSheet = { if (pdfPagesPerSheet != it) frontPassStarted = false; pdfPagesPerSheet = it },
+                            onBookletMode = { bookletMode = it; if (it) pdfPagesPerSheet = 1 },
+                            onGrayscalePdf = { grayscalePdf = it },
+                            onPdfPagesPerSheet = { pdfPagesPerSheet = it },
                             pageThumbnails = pageThumbnails.toList(),
                             selectedPreviewPages = selectedPreviewPages.toSet(),
                             onTogglePreviewPage = { page ->
@@ -397,14 +399,12 @@ class MainActivity : ComponentActivity() {
                                 pageRange = formatPageSelection(selection, pageCount)
                                 selectedPreviewPages.clear()
                                 selectedPreviewPages.addAll(selection.filter { it <= 20 })
-                                frontPassStarted = false
                             },
                             onClearPreviewSelection = {
                                 selectedPreviewPages.clear()
                                 pageRange = "All pages"
-                                frontPassStarted = false
                             },
-                            onPageRangeChange = { pageRange = it; selectedPreviewPages.clear(); frontPassStarted = false },
+                            onPageRangeChange = { pageRange = it; selectedPreviewPages.clear() },
                             visualPageOrder = visualPageOrder.toList(),
                             onMoveVisualPage = { page, delta ->
                                 val index = visualPageOrder.indexOf(page)
@@ -458,12 +458,13 @@ class MainActivity : ComponentActivity() {
                                     else -> pages.joinToString(",")
                                 }
                                 selectedPreviewPages.clear()
-                                frontPassStarted = false
                                 selectedPreviewPages.addAll(pages.filter { it <= 20 })
                             },
                             status = status,
                             backOrder = backOrder,
                             frontPassStarted = frontPassStarted,
+                            frontPassInvalidationReason = frontPassInvalidationReason,
+                            frontPassDifferences = currentFrontPassDifferences(),
                             calibrated = calibrated,
                             paperExit = exitChoice,
                             paperInput = inputChoice,
@@ -496,8 +497,9 @@ class MainActivity : ComponentActivity() {
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
                             onConfirmFrontPrint = { confirmFrontPassFinished() },
+                            onInvalidateFrontPass = { reason -> invalidateFrontPass(reason) },
                             onBackOrder = { backOrder = it },
-                            onCalibrate = { frontPassStarted = false; wizardStep = 0; guideStep = 0; wizardOpen = true }
+                            onCalibrate = { invalidateFrontPass("Printer calibration was opened."); wizardStep = 0; guideStep = 0; wizardOpen = true }
                         )
                         }
                     }
@@ -528,39 +530,63 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun paperHandlingSignature(): String =
-        listOf(exitChoice.name, inputChoice.name, outputChoice.name).joinToString("|")
+    private fun currentDuplexPassSettings() = DuplexPassSettings(
+        documentId = selectedPdf?.toString().orEmpty(),
+        documentLabel = pdfName ?: "No PDF selected",
+        pageSelection = pageRange,
+        pageCount = pageCount,
+        pagesPerSheet = pdfPagesPerSheet,
+        grayscale = grayscalePdf,
+        booklet = bookletMode,
+        backOrientation = backOrientation,
+        paperExit = exitChoice,
+        paperInput = inputChoice,
+        outputSide = outputChoice,
+        printerProfile = profileName
+    )
 
-    /** Allow the reverse pass only after Android's print service reports the front job completed. */
+    private fun invalidateFrontPass(reason: String) {
+        if (frontPassStarted || frontPassJob != null || frontPassSnapshot != null) {
+            frontPassInvalidationReason = reason
+        }
+        frontPassStarted = false
+        frontPassJob = null
+    }
+
+    private fun currentFrontPassDifferences(): List<String> =
+        frontPassSnapshot?.differencesFrom(currentDuplexPassSettings()).orEmpty()
+
+    private fun invalidateIfFrontPassSettingsChanged(): Boolean {
+        val differences = currentFrontPassDifferences()
+        if (differences.isEmpty()) return false
+        invalidateFrontPass("Settings changed after the front pass.")
+        status = "Front pass needs restarting. Changes: ${differences.joinToString("; ")}."
+        return true
+    }
+
+    /** Allow the reverse pass only after Android confirms the front job and its settings still match. */
     private fun confirmFrontPassFinished(): Boolean {
         if (!frontPassStarted) {
-            status = "The front pass is no longer valid. Print the front sides again."
+            status = frontPassInvalidationReason
+                ?: "The front pass is no longer valid. Print the front sides again."
             return false
         }
-        if (frontPassHandlingSignature != paperHandlingSignature()) {
-            frontPassStarted = false
-            frontPassJob = null
-            frontPassHandlingSignature = null
-            status = "Paper feed or output settings changed after the front pass. Restart duplex printing with the new settings."
-            return false
-        }
+        if (invalidateIfFrontPassSettingsChanged()) return false
         val job = frontPassJob
         if (job == null) {
-            frontPassStarted = false
+            invalidateFrontPass("The front print job could not be tracked.")
             status = "The front print job could not be tracked. Start the front pass again."
             return false
         }
         return when {
             job.isCompleted -> true
             job.isCancelled -> {
-                frontPassStarted = false
-                frontPassJob = null
+                invalidateFrontPass("The front print job was cancelled.")
                 status = "The front print job was cancelled. Restart the front pass before printing backs."
                 false
             }
             job.isFailed -> {
-                frontPassStarted = false
-                frontPassJob = null
+                invalidateFrontPass("The front print job failed.")
                 status = "The front print job failed. Resolve the printer error and restart the front pass."
                 false
             }
@@ -782,16 +808,10 @@ class MainActivity : ComponentActivity() {
 
     private fun printPass(side: PageSide): Boolean {
         if (side == PageSide.BACK && !frontPassStarted) {
-            status = "The front-side pass is no longer valid. Print the front sides again before printing backs."
+            status = frontPassInvalidationReason ?: "The front-side pass is no longer valid. Print the front sides again before printing backs."
             return false
         }
-        if (side == PageSide.BACK && frontPassHandlingSignature != paperHandlingSignature()) {
-            frontPassStarted = false
-            frontPassJob = null
-            frontPassHandlingSignature = null
-            status = "Paper feed or output settings changed after the front pass. Print the front sides again before printing backs."
-            return false
-        }
+        if (side == PageSide.BACK && invalidateIfFrontPassSettingsChanged()) return false
         val uri = selectedPdf
         if (uri == null || pageCount <= 0) {
             status = "Choose a readable PDF before starting a print pass."
@@ -828,22 +848,22 @@ class MainActivity : ComponentActivity() {
         )
         if (submittedJob == null) {
             if (side == PageSide.FRONT) {
-                frontPassStarted = false
-                frontPassJob = null
-                frontPassHandlingSignature = null
+                invalidateFrontPass("The front print job could not be submitted.")
             }
             return false
         }
         addHistory("${pdfName ?: "PDF"} · ${side.name.lowercase()} sides")
         if (side == PageSide.FRONT) {
             frontPassJob = submittedJob
-            frontPassHandlingSignature = paperHandlingSignature()
+            frontPassSnapshot = currentDuplexPassSettings()
+            frontPassInvalidationReason = null
             frontPassStarted = true
             status = "Front-side print dialog opened. The back pass unlocks only after Android reports this job complete."
         } else {
             frontPassStarted = false
             frontPassJob = null
-            frontPassHandlingSignature = null
+            frontPassSnapshot = null
+            frontPassInvalidationReason = null
             status = "Back-side print dialog opened. This duplex pass is now consumed; start a new front pass before printing backs again."
         }
         return true
