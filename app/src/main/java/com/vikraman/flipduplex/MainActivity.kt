@@ -31,6 +31,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.lifecycleScope
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var photoMargin by mutableIntStateOf(5)
     private val printHistory = mutableStateListOf<String>()
     private var pageCount by mutableIntStateOf(0)
+    private var pdfLoadGeneration = 0
     private var pageRange by mutableStateOf("All pages")
     private var pdfPagesPerSheet by mutableIntStateOf(1)
     private var grayscalePdf by mutableStateOf(false)
@@ -183,38 +186,83 @@ class MainActivity : ComponentActivity() {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             selectedPdf = uri
             pdfName = uri.lastPathSegment ?: "Selected PDF"
-            pageCount = PdfPassPrintAdapter.countPages(this, uri)
-            pageThumbnails.forEach { it.second.recycle() }
+            pdfLoadGeneration += 1
+            val loadGeneration = pdfLoadGeneration
+            frontPassStarted = false
+            frontPassJob = null
+            pageCount = 0
+            pageThumbnails.forEach { if (!it.second.isRecycled) it.second.recycle() }
             pageThumbnails.clear()
             selectedPreviewPages.clear()
             visualPageOrder.clear()
-            visualPageOrder.addAll((1..minOf(pageCount, 20)).toList())
             pageRotations.clear()
             deletedPdfPages.clear()
             pageRange = "All pages"
-            runCatching {
-                contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-                    PdfRenderer(descriptor).use { renderer ->
-                        for (index in 0 until minOf(renderer.pageCount, 20)) {
-                            renderer.openPage(index).use { page ->
-                                val width = 144
-                                val height = (width.toFloat() * page.height / page.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
-                                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                                try {
-                                    bitmap.eraseColor(android.graphics.Color.WHITE)
-                                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                    pageThumbnails.add((index + 1) to bitmap)
-                                } catch (error: Exception) {
-                                    bitmap.recycle()
-                                    throw error
+            status = "Opening PDF and preparing page previews…"
+
+            lifecycleScope.launch {
+                val loaded = withContext(Dispatchers.IO) {
+                    val thumbnails = mutableListOf<Pair<Int, Bitmap>>()
+                    try {
+                        val count = contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                            PdfRenderer(descriptor).use { renderer ->
+                                val totalPages = renderer.pageCount
+                                for (index in 0 until minOf(totalPages, 20)) {
+                                    currentCoroutineContext().ensureActive()
+                                    renderer.openPage(index).use { page ->
+                                        val scale = minOf(
+                                            144f / page.width.coerceAtLeast(1),
+                                            192f / page.height.coerceAtLeast(1)
+                                        )
+                                        val width = (page.width * scale).toInt().coerceAtLeast(1)
+                                        val height = (page.height * scale).toInt().coerceAtLeast(1)
+                                        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                        try {
+                                            bitmap.eraseColor(android.graphics.Color.WHITE)
+                                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                            thumbnails.add((index + 1) to bitmap)
+                                        } catch (error: Throwable) {
+                                            bitmap.recycle()
+                                            throw error
+                                        }
+                                    }
                                 }
+                                totalPages
                             }
+                        } ?: error("Unable to open this PDF.")
+                        count to thumbnails
+                    } catch (error: Throwable) {
+                        thumbnails.forEach { (_, bitmap) ->
+                            if (!bitmap.isRecycled) bitmap.recycle()
                         }
+                        throw error
                     }
                 }
+
+                if (loadGeneration != pdfLoadGeneration || selectedPdf != uri) {
+                    loaded.getOrNull()?.second?.forEach { (_, bitmap) ->
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                    }
+                    return@launch
+                }
+
+                loaded.fold(
+                    onSuccess = { (count, thumbnails) ->
+                        pageCount = count
+                        visualPageOrder.addAll((1..minOf(count, 20)).toList())
+                        pageThumbnails.addAll(thumbnails)
+                        status = if (count > 0) {
+                            "$count pages ready. Previews available for the first ${minOf(count, 20)} pages."
+                        } else {
+                            "This PDF contains no pages."
+                        }
+                    },
+                    onFailure = { error ->
+                        pageCount = 0
+                        status = "Could not read this PDF: ${error.message ?: "Unsupported or damaged file."}"
+                    }
+                )
             }
-            frontPassStarted = false
-            status = if (pageCount > 0) "$pageCount pages ready." else "Could not read this PDF."
         }
     }
 
