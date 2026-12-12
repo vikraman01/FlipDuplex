@@ -185,12 +185,20 @@ class MainActivity : ComponentActivity() {
 
     private val openPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            if (uri == selectedPdf) {
+                status = "This PDF is already selected."
+                return@registerForActivityResult
+            }
+            val previousSelection = pageRange
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             selectedPdf = uri
             pdfName = uri.lastPathSegment ?: "Selected PDF"
             pdfLoadGeneration += 1
             val loadGeneration = pdfLoadGeneration
-            invalidateFrontPass("A different PDF document was selected.")
+            invalidateFrontPass(
+                if (frontPassSnapshot?.documentId != uri.toString()) "A different PDF document was selected."
+                else "The page selection changed."
+            )
             pageCount = 0
             pageThumbnails.forEach { if (!it.second.isRecycled) it.second.recycle() }
             pageThumbnails.clear()
@@ -199,6 +207,9 @@ class MainActivity : ComponentActivity() {
             pageRotations.clear()
             deletedPdfPages.clear()
             pageRange = "All pages"
+            if (previousSelection != "All pages" && frontPassSnapshot?.pageSelection != previousSelection) {
+                frontPassInvalidationReason = "The page selection was reset when a new PDF was opened."
+            }
             status = "Opening PDF and preparing page previews…"
 
             lifecycleScope.launch {
@@ -937,10 +948,16 @@ private fun FlipDuplexScreen(
     var selectedTool by remember { mutableStateOf("print") }
     var pendingDuplexChange by remember { mutableStateOf<String?>(null) }
     var pendingDuplexChangeAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    fun requestDuplexChange(label: String, action: () -> Unit) {
+    var pendingChangeInvalidatesPass by remember { mutableStateOf(true) }
+    fun requestDuplexChange(
+        label: String,
+        invalidateBeforeApply: Boolean = true,
+        action: () -> Unit
+    ) {
         if (frontPassStarted) {
             pendingDuplexChange = label
             pendingDuplexChangeAction = action
+            pendingChangeInvalidatesPass = invalidateBeforeApply
         } else {
             action()
         }
@@ -1063,7 +1080,7 @@ private fun FlipDuplexScreen(
                         if (pageCount > 0) Text("$pageCount pages", style = MaterialTheme.typography.labelMedium, color = blue)
                     }
                 }
-                Button(onClick = { requestDuplexChange("selected PDF") { onChoose() } }, modifier = Modifier.fillMaxWidth()) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
+                Button(onClick = { requestDuplexChange("selected PDF", invalidateBeforeApply = false) { onChoose() } }, modifier = Modifier.fillMaxWidth()) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
                 HorizontalDivider()
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -1334,7 +1351,9 @@ private fun FlipDuplexScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onInvalidateFrontPass("$label changed after the front-side pass was submitted.")
+                    if (pendingChangeInvalidatesPass) {
+                        onInvalidateFrontPass("$label changed after the front-side pass was submitted.")
+                    }
                     val action = pendingDuplexChangeAction
                     pendingDuplexChange = null
                     pendingDuplexChangeAction = null
