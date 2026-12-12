@@ -43,4 +43,9 @@ class DuplexPlanTest {
         assertEquals(listOf(-1, 0, -1, 2), DuplexPlan.bookletImposition(source, PageSide.FRONT))
         assertEquals(listOf(1, -1, 3, 4), DuplexPlan.bookletImposition(source, PageSide.BACK))
     }
+
+    @Test fun reverseBookletBackOrderReversesSheetsNotPagePairs() {
+        val source = (0..7).toList()
+        assertEquals(listOf(3, 4, 1, 6), DuplexPlan.bookletImposition(source, PageSide.BACK, PageOrder.REVERSE))
+    }
 }
