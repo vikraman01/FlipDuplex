@@ -251,6 +251,14 @@ class MainActivity : ComponentActivity() {
                                         HorizontalDivider()
                                     }
                                     Text("History records jobs submitted to Android's print service, not confirmed completed prints.", style = MaterialTheme.typography.bodySmall)
+                                    OutlinedButton(
+                                        onClick = {
+                                            printHistory.clear()
+                                            prefs.edit().remove("history").apply()
+                                            status = "Print history cleared."
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Clear print history") }
                                 }
                             }
                             "settings" -> SimpleFlipPage("Settings", onBack = { currentPage = "home" }) {
