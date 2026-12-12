@@ -29,4 +29,16 @@ object DuplexPlan {
 
     fun displayPages(pageCount: Int, side: PageSide, order: PageOrder): List<Int> =
         pages(pageCount, side, order).map { it + 1 }
+
+    /** Returns zero-based source page indexes for the selected one-based UI page numbers. */
+    fun pagesForSelection(
+        pageCount: Int,
+        side: PageSide,
+        order: PageOrder,
+        selectedPages: Set<Int>
+    ): List<Int> = pages(pageCount, side, order).filter { it + 1 in selectedPages }
+
+    /** A regular manual-duplex job needs content for both physical sides. */
+    fun hasPagesOnBothSides(selectedPages: Collection<Int>): Boolean =
+        selectedPages.any { it % 2 == 1 } && selectedPages.any { it % 2 == 0 }
 }
