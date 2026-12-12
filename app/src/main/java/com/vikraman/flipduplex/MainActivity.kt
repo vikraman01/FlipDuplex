@@ -251,7 +251,7 @@ class MainActivity : ComponentActivity() {
                             "settings" -> SimpleFlipPage("Settings", onBack = { currentPage = "home" }) {
                                 ListItem(headlineContent = { Text("Active printer") }, supportingContent = { Text(profileName) })
                                 ListItem(headlineContent = { Text("Printer calibration") }, supportingContent = { Text(if (calibrated) "Setup saved" else "Setup required") })
-                                Button(onClick = { wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
+                                Button(onClick = { frontPassStarted = false; wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = { currentPage = "network" }, modifier = Modifier.fillMaxWidth()) { Text("Connect to Wi-Fi printer") }
                                 Text("Direct IPP capability checks use plain HTTP only for private/local-network addresses. Use a trusted Wi-Fi network; Android Print Service remains the printing fallback.", style = MaterialTheme.typography.bodySmall)
@@ -373,7 +373,7 @@ class MainActivity : ComponentActivity() {
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
                             onBackOrder = { if (backOrder != it) frontPassStarted = false; backOrder = it },
-                            onCalibrate = { wizardStep = 0; guideStep = 0; wizardOpen = true }
+                            onCalibrate = { frontPassStarted = false; wizardStep = 0; guideStep = 0; wizardOpen = true }
                         )
                         }
                     }
@@ -392,6 +392,7 @@ class MainActivity : ComponentActivity() {
 
     private fun printSelectedImage() {
         if (selectedImages.isEmpty()) return
+        frontPassStarted = false
         val sizes = mapOf("A4" to (8270 to 11690), "A5" to (5830 to 8270), "4×6" to (4000 to 6000))
         val base = sizes[photoPaper] ?: sizes.getValue("A4")
         val width = if (photoLandscape) base.second else base.first
@@ -414,6 +415,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun printCalibrationPass(front: Boolean) {
+        frontPassStarted = false
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         val pages = if (front) listOf(3, 1) else listOf(2, 4)
         manager.print(
@@ -551,6 +553,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun printSingleSided() {
+        frontPassStarted = false
         val uri = selectedPdf ?: return
         if (pageCount <= 0) return
         val allowedPages = parsePageRange(pageRange, pageCount)
@@ -582,6 +585,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun printPass(side: PageSide) {
+        if (side == PageSide.BACK && !frontPassStarted) {
+            status = "The front-side pass is no longer valid. Print the front sides again before printing backs."
+            return
+        }
         val uri = selectedPdf ?: return
         if (pageCount <= 0) return
         val order = if (side == PageSide.FRONT) PageOrder.NORMAL else backOrder
