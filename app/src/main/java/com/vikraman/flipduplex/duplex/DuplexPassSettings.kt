@@ -19,6 +19,7 @@ data class DuplexPassSettings(
     fun differencesFrom(current: DuplexPassSettings): List<String> = buildList {
         if (documentId != current.documentId) add("Document: $documentLabel → ${current.documentLabel}")
         if (pageSelection != current.pageSelection) add("Page selection: $pageSelection → ${current.pageSelection}")
+        if (pageCount != current.pageCount) add("Page count: $pageCount → ${current.pageCount}")
         if (pagesPerSheet != current.pagesPerSheet) add("Pages per sheet: $pagesPerSheet → ${current.pagesPerSheet}")
         if (booklet != current.booklet) add("Booklet mode: ${enabled(booklet)} → ${enabled(current.booklet)}")
         if (grayscale != current.grayscale) add("Grayscale: ${enabled(grayscale)} → ${enabled(current.grayscale)}")
