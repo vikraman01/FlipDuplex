@@ -460,6 +460,21 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private fun submitPrintJob(
+        title: String,
+        adapter: android.print.PrintDocumentAdapter,
+        attributes: PrintAttributes? = null
+    ): Boolean {
+        return try {
+            val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+            manager.print(title, adapter, attributes)
+            true
+        } catch (error: Exception) {
+            status = "Unable to open Android's print dialog: ${error.message ?: "Unknown error"}"
+            false
+        }
+    }
+
     private fun printSelectedImage() {
         if (selectedImages.isEmpty()) return
         frontPassStarted = false
@@ -472,8 +487,12 @@ class MainActivity : ComponentActivity() {
             .setResolution(PrintAttributes.Resolution("photo", "Photo", 300, 300))
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print("FlipDuplex photos", ImagePrintAdapter(this, selectedImages.toList(), width, height, photosPerSheet, (photoMargin * 39.37f).toInt()), attributes)
+        if (!submitPrintJob(
+                "FlipDuplex photos",
+                ImagePrintAdapter(this, selectedImages.toList(), width, height, photosPerSheet, (photoMargin * 39.37f).toInt()),
+                attributes
+            )
+        ) return
         addHistory("Photos · ${selectedImages.size} image(s)")
         status = "Photo print dialog opened. Check paper size and orientation in the print screen."
     }
@@ -486,13 +505,12 @@ class MainActivity : ComponentActivity() {
 
     private fun printCalibrationPass(front: Boolean) {
         frontPassStarted = false
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         val pages = if (front) listOf(3, 1) else listOf(2, 4)
-        manager.print(
-            if (front) "FlipDuplex calibration - front test" else "FlipDuplex calibration - back test",
-            PrinterTestPrintAdapter(pages, if (front) "FRONT" else "BACK"),
-            null
-        )
+        if (!submitPrintJob(
+                if (front) "FlipDuplex calibration - front test" else "FlipDuplex calibration - back test",
+                PrinterTestPrintAdapter(pages, if (front) "FRONT" else "BACK")
+            )
+        ) return
         status = if (front) "Calibration front test sent to Android print service." else "Calibration back test sent to Android print service."
     }
 
@@ -645,50 +663,51 @@ class MainActivity : ComponentActivity() {
             status = "There are no pages selected for printing."
             return
         }
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print(
-            "FlipDuplex - single-sided pages",
-            PdfPassPrintAdapter(
-                this,
-                uri,
-                pages,
-                rotatePages180 = false,
-                pagesPerSheet = pdfPagesPerSheet,
-                grayscale = grayscalePdf,
-                booklet = false
-            ),
-            null
-        )
+        if (!submitPrintJob(
+                "FlipDuplex - single-sided pages",
+                PdfPassPrintAdapter(
+                    this,
+                    uri,
+                    pages,
+                    rotatePages180 = false,
+                    pagesPerSheet = pdfPagesPerSheet,
+                    grayscale = grayscalePdf,
+                    booklet = false
+                )
+            )
+        ) return
         addHistory("${pdfName ?: "PDF"} · single-sided · pages ${allowedPages.sorted().joinToString()}")
         status = "Single-sided print dialog opened for ${allowedPages.size} selected page(s)."
     }
 
-    private fun printPass(side: PageSide) {
+    private fun printPass(side: PageSide): Boolean {
         if (side == PageSide.BACK && !frontPassStarted) {
             status = "The front-side pass is no longer valid. Print the front sides again before printing backs."
-            return
+            return false
         }
-        val uri = selectedPdf ?: return
-        if (pageCount <= 0) return
+        val uri = selectedPdf
+        if (uri == null || pageCount <= 0) {
+            status = "Choose a readable PDF before starting a print pass."
+            return false
+        }
         val order = if (side == PageSide.FRONT) PageOrder.NORMAL else backOrder
         val allowedPages = parsePageRange(pageRange, pageCount)
         if (allowedPages == null) {
             status = "Invalid page range. Use formats like 1-5, 8, 10-12."
-            return
+            return false
         }
         if (!bookletMode && !DuplexPlan.hasPagesOnBothSides(allowedPages)) {
             status = "Manual duplex needs at least one odd and one even page. Use single-sided printing for an odd-only or even-only selection."
-            return
+            return false
         }
         val pages = if (bookletMode) {
             DuplexPlan.bookletImposition(allowedPages.sorted().map { it - 1 }, side, order)
         } else DuplexPlan.pagesForSelection(pageCount, side, order, allowedPages, pdfPagesPerSheet)
         if (pages.isEmpty()) {
             status = "There are no pages in this pass."
-            return
+            return false
         }
-        val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-        manager.print(
+        val submitted = submitPrintJob(
             "FlipDuplex - ${side.name.lowercase()} sides",
             PdfPassPrintAdapter(
                 this,
@@ -698,9 +717,12 @@ class MainActivity : ComponentActivity() {
                 pagesPerSheet = pdfPagesPerSheet,
                 grayscale = grayscalePdf,
                 booklet = bookletMode
-            ),
-            null
+            )
         )
+        if (!submitted) {
+            if (side == PageSide.FRONT) frontPassStarted = false
+            return false
+        }
         addHistory("${pdfName ?: "PDF"} · ${side.name.lowercase()} sides")
         if (side == PageSide.FRONT) {
             frontPassStarted = true
@@ -709,6 +731,7 @@ class MainActivity : ComponentActivity() {
             frontPassStarted = false
             status = "Back-side print dialog opened. This duplex pass is now consumed; start a new front pass before printing backs again."
         }
+        return true
     }
 }
 
@@ -774,8 +797,8 @@ private fun FlipDuplexScreen(
     onPhotoMargin: (Int) -> Unit,
     onPrintImage: () -> Unit,
     onPrintSingle: () -> Unit,
-    onPrintFront: () -> Unit,
-    onPrintBack: () -> Unit,
+    onPrintFront: () -> Boolean,
+    onPrintBack: () -> Boolean,
     onBackOrder: (PageOrder) -> Unit,
     onCalibrate: () -> Unit
 ) {
@@ -1809,9 +1832,9 @@ private fun DuplexWorkflowScreen(
                     Button(
                         onClick = { when (step) {
                             0 -> step = 1
-                            1 -> { onPrintFront(); frontPrintConfirmed = false; paperReloaded = false; step = 2 }
+                            1 -> if (onPrintFront()) { frontPrintConfirmed = false; paperReloaded = false; step = 2 }
                             2 -> if (frontPassStarted && frontPrintConfirmed && paperReloaded) step = 3
-                            3 -> { onPrintBack(); step = 4 }
+                            3 -> if (onPrintBack()) step = 4
                         } },
                         enabled = when (step) {
                             0 -> pageCount > 0 && pages.isNotEmpty() && hasBothSides
