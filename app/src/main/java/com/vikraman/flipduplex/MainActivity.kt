@@ -194,6 +194,7 @@ class MainActivity : ComponentActivity() {
         exitChoice = if (prefs.getString("exit", "FRONT") == "TOP") PaperExit.TOP else PaperExit.FRONT
         inputChoice = if (prefs.getString("input", "BACK") == "FRONT") PaperInput.FRONT else PaperInput.BACK
         outputChoice = if (prefs.getString("output", "PRINTED_SIDE_UP") == "BLANK_SIDE_UP") OutputSide.BLANK_SIDE_UP else OutputSide.PRINTED_SIDE_UP
+        if (prefs.contains("profile:$profileName")) loadPrinterProfile(profileName)
         setContent {
             MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF2456A6))) {
                 Surface(Modifier.fillMaxSize()) {
@@ -452,7 +453,16 @@ class MainActivity : ComponentActivity() {
         if (cleanName.isBlank()) { status = "Enter a printer profile name."; return }
         val encoded = listOf(exitChoice.name, inputChoice.name, outputChoice.name, backOrientation.name, backOrder.name).joinToString("|")
         val names = (prefs.getStringSet("profiles", emptySet()) ?: emptySet()).toMutableSet().apply { add(cleanName) }
-        prefs.edit().putString("profile:$cleanName", encoded).putStringSet("profiles", names).putString("activeProfile", cleanName).apply()
+        prefs.edit()
+            .putString("profile:$cleanName", encoded)
+            .putStringSet("profiles", names)
+            .putString("activeProfile", cleanName)
+            .putString("backOrder", backOrder.name)
+            .putString("exit", exitChoice.name)
+            .putString("input", inputChoice.name)
+            .putString("output", outputChoice.name)
+            .putString("backOrientation", backOrientation.name)
+            .apply()
         if (!savedProfiles.contains(cleanName)) savedProfiles.add(cleanName)
         profileName = cleanName
         status = "Saved printer profile: $cleanName"
@@ -467,8 +477,14 @@ class MainActivity : ComponentActivity() {
         backOrientation = runCatching { BackOrientation.valueOf(values[3]) }.getOrDefault(BackOrientation.RIGHT_WAY_UP)
         backOrder = runCatching { PageOrder.valueOf(values[4]) }.getOrDefault(PageOrder.REVERSE)
         profileName = name
-        prefs.edit().putString("activeProfile", name).putString("backOrder", backOrder.name).putString("backOrientation", backOrientation.name).apply()
-        calibrated = true
+        prefs.edit()
+            .putString("activeProfile", name)
+            .putString("backOrder", backOrder.name)
+            .putString("exit", exitChoice.name)
+            .putString("input", inputChoice.name)
+            .putString("output", outputChoice.name)
+            .putString("backOrientation", backOrientation.name)
+            .apply()
         status = "Loaded printer profile: $name"
     }
 
@@ -549,6 +565,10 @@ class MainActivity : ComponentActivity() {
             status = "Invalid page range. Use formats like 1-5, 8, 10-12."
             return
         }
+        if (!bookletMode && !DuplexPlan.hasPagesOnBothSides(allowedPages)) {
+            status = "Manual duplex needs at least one odd and one even page. Use single-sided printing for an odd-only or even-only selection."
+            return
+        }
         val pages = if (bookletMode) {
             val chosen = allowedPages.sorted().map { it - 1 }.toMutableList()
             while (chosen.size % 4 != 0) chosen.add(-1)
@@ -564,7 +584,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             imposed
-        } else DuplexPlan.pages(pageCount, side, order).filter { it + 1 in allowedPages }
+        } else DuplexPlan.pagesForSelection(pageCount, side, order, allowedPages)
         if (pages.isEmpty()) {
             status = "There are no pages in this pass."
             return
@@ -1561,15 +1581,17 @@ private fun DuplexWorkflowScreen(
     var step by remember { mutableIntStateOf(0) }
     var guideStep by remember { mutableIntStateOf(0) }
     var paperReloaded by remember { mutableStateOf(false) }
+    var frontPrintConfirmed by remember { mutableStateOf(false) }
     var showCustomize by remember { mutableStateOf(false) }
     val pages = remember(pageRange, pageCount) { parsePageRangeForUi(pageRange, pageCount) }
+    val hasBothSides = bookletMode || DuplexPlan.hasPagesOnBothSides(pages)
     val blue = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Print on both sides", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = { step = 0; guideStep = 0; paperReloaded = false }) { Text("Reset") }
+                TextButton(onClick = { step = 0; guideStep = 0; paperReloaded = false; frontPrintConfirmed = false }) { Text("Reset") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf("Options", "Fronts", "Turn paper", "Backs").forEachIndexed { index, label ->
@@ -1593,6 +1615,9 @@ private fun DuplexWorkflowScreen(
                             }
                             OutlinedTextField(value = pageRange, onValueChange = onPageRangeChange, label = { Text("Page range") }, placeholder = { Text("1-5, 8, 10-12") }, singleLine = true, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth())
                             Text(pages.size.toString() + " pages selected", color = muted, style = MaterialTheme.typography.bodySmall)
+                            if (pages.isNotEmpty() && !hasBothSides) {
+                                DuplexNotice("Odd/even selection", "Regular manual duplex needs at least one odd and one even page. Use single-sided printing for an odd-only or even-only selection.")
+                            }
                             HorizontalDivider()
                             Text("Print settings", style = MaterialTheme.typography.titleMedium)
                             OutlinedButton(onClick = { showCustomize = true }, modifier = Modifier.fillMaxWidth()) { Text("⚙  Customize") }
@@ -1610,7 +1635,7 @@ private fun DuplexWorkflowScreen(
                 }
                 2 -> {
                     Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
-                    DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading.")
+                    DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. Confirm the front pass has finished before continuing.")
                     DuplexIllustration(listOf("remove", "flip", "reload")[guideStep])
                     Text(listOf("Take the complete stack from the printer. Keep the sheets in the same order.", "Turn the stack over as shown. Do not shuffle individual sheets.", "Reload the stack into the " + (if (paperInput == PaperInput.BACK) "rear" else "front") + " tray, with the correct edge first.")[guideStep], style = MaterialTheme.typography.titleMedium)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1619,6 +1644,14 @@ private fun DuplexWorkflowScreen(
                         TextButton(onClick = { guideStep = (guideStep + 1).coerceAtMost(2) }, enabled = guideStep < 2) { Text("Next") }
                     }
                     Text("Output: " + (if (paperExit == PaperExit.TOP) "Top tray" else "Front tray") + " · Printed side: " + (if (outputSide == OutputSide.PRINTED_SIDE_UP) "up" else "down"), style = MaterialTheme.typography.bodySmall, color = muted)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = frontPrintConfirmed,
+                            onCheckedChange = { frontPrintConfirmed = it },
+                            enabled = frontPassStarted
+                        )
+                        Text("All front-side pages have finished printing")
+                    }
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Checkbox(checked = paperReloaded, onCheckedChange = { paperReloaded = it })
                         Text("I've put the paper back")
@@ -1634,6 +1667,7 @@ private fun DuplexWorkflowScreen(
                         FilterChip(selected = backOrder == PageOrder.NORMAL, onClick = { onBackOrder(PageOrder.NORMAL) }, label = { Text("Normal") })
                     }
                     DuplexNotice("Print settings", "Use the same printer, paper size and copies setting as the front pass.")
+                    Text("Back-side rotation: " + if (backOrientation == BackOrientation.UPSIDE_DOWN) "180°" else "normal", style = MaterialTheme.typography.bodySmall, color = muted)
                 }
                 else -> {
                     Text("All done!", style = MaterialTheme.typography.headlineLarge)
@@ -1656,11 +1690,16 @@ private fun DuplexWorkflowScreen(
                     Button(
                         onClick = { when (step) {
                             0 -> step = 1
-                            1 -> { onPrintFront(); step = 2 }
-                            2 -> if (paperReloaded) step = 3
+                            1 -> { onPrintFront(); frontPrintConfirmed = false; paperReloaded = false; step = 2 }
+                            2 -> if (frontPassStarted && frontPrintConfirmed && paperReloaded) step = 3
                             3 -> { onPrintBack(); step = 4 }
                         } },
-                        enabled = when (step) { 0 -> pageCount > 0 && pages.isNotEmpty(); 1 -> pageCount > 0; 2 -> paperReloaded; else -> frontPassStarted && paperReloaded },
+                        enabled = when (step) {
+                            0 -> pageCount > 0 && pages.isNotEmpty() && hasBothSides
+                            1 -> pageCount > 0 && pages.isNotEmpty()
+                            2 -> frontPassStarted && frontPrintConfirmed && paperReloaded
+                            else -> frontPassStarted && frontPrintConfirmed && paperReloaded
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(when (step) { 0 -> "Next"; 1 -> "Print front sides"; 2 -> "Continue"; else -> "Print back sides" }) }
                 }
