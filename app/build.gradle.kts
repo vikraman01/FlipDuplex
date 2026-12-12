@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+
 android {
     namespace = "com.vikraman.flipduplex"
     compileSdk = 36
@@ -10,8 +12,8 @@ android {
         applicationId = "com.vikraman.flipduplex"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = ciRunNumber
+        versionName = "0.1.$ciRunNumber"
     }
     buildFeatures { compose = true }
     compileOptions {
