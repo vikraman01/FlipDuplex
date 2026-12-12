@@ -5,6 +5,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.Inet6Address
+import java.net.InetAddress
 
 data class IppProbeResult(
     val httpStatus: Int,
@@ -24,9 +26,21 @@ object IppCapabilityProbe {
                 !resource.contains('#') &&
                 resource.none { it.isWhitespace() }
         ) { "Enter a valid IPP resource path beginning with /." }
-        val printerUri = "ipp://$host:$port$resource"
+        val lookupHost = host.removePrefix("[").removeSuffix("]")
+        val addresses = try {
+            InetAddress.getAllByName(lookupHost)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Could not resolve this printer on the local network.")
+        }
+        val isLocalAddress = addresses.isNotEmpty() && addresses.all { address ->
+            address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress ||
+                (address is Inet6Address && (address.address[0].toInt() and 0xfe) == 0xfc)
+        }
+        require(isLocalAddress) { "For safety, the IPP check is limited to printers on a private or local network." }
+        val urlHost = if (lookupHost.contains(':')) "[$lookupHost]" else lookupHost
+        val printerUri = "ipp://$urlHost:$port$resource"
         val body = buildRequest(printerUri)
-        val connection = (URL("http://$host:$port$resource").openConnection() as HttpURLConnection).apply {
+        val connection = (URL("http://$urlHost:$port$resource").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 5000
             readTimeout = 8000
