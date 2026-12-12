@@ -1,58 +1,60 @@
 # FlipDuplex
 
-An open-source Android app for guided manual two-sided printing on printers without automatic duplex hardware.
+FlipDuplex is an Android app for single-sided printing and guided manual two-sided printing on printers without automatic duplex hardware.
 
-## Features in the current development build
+## Features
 
-- Select a local PDF using Android's document picker.
-- Split a document into odd/front and even/back print passes.
-- Choose normal or reverse order for the back-side pass.
-- Five-stage printer setup wizard with a numbered two-sheet calibration test.
-- Guided paper removal, flipping and reloading instructions.
-- Save and switch between multiple named printer profiles locally.
-- Select and print a photo from the Android document picker (converted to a print-ready PDF).
-- Keep a local list of the 12 most recent print jobs.
-- Animated paper-turn guidance during calibration.
-- Apply calibrated 180-degree rotation to back-side pages when required.
-- Print through Android's system Print Framework.
+### PDF printing
+- Select a PDF and print all pages or a validated page range.
+- Print single-sided independently of the duplex workflow.
+- Manual duplex with odd/even passes, calibrated back-side order, optional 180° back-side rotation, and sheet-level reverse ordering for 1-up, 2-up and 4-up layouts.
+- Booklet imposition with blank-page padding, multi-sheet ordering and a visual front/back page-pair preview.
+- Grayscale conversion and saved print presets.
 
-## Build status
+### PDF tools
+- Merge multiple PDFs.
+- Extract pages or create a reordered PDF using sequences such as `3, 1, 2, 5-8`; repeated page numbers are allowed.
+- Rotate or remove individual pages and save an edited copy.
+- Reorder the first 20 pages visually. Pages after the first 20 remain in their original order.
 
-This is an early, testable development build. The project has not yet been verified on a physical Epson L3250. Android print-service behavior and paper handling must be tested with a short document before relying on the output.
+### Photos and printer setup
+- Select multiple images and place 1, 2 or 4 photos per sheet.
+- A4, A5 and 4×6 layouts, portrait/landscape, adjustable margins and EXIF orientation correction.
+- Per-printer paper-feed profiles and a five-stage calibration wizard.
+- Recent print-submission history stored locally.
+- Read-only IPP capability probe for a printer on a private/local network.
 
-## Build
+## Build and install
 
-1. Install Android Studio and Android SDK 36.
-2. Open this repository in Android Studio and sync Gradle.
-3. Run the `app` configuration on an Android device (API 26+).
+1. Open the repository in Android Studio with Android SDK 36.
+2. Build and run the `app` configuration on Android 8.0 (API 26) or later.
+3. GitHub Actions also builds a debug APK and runs unit tests on every push to `main`. Download the `FlipDuplex-debug` artifact from a successful workflow run.
 
-GitHub Actions builds a debug APK and runs unit tests. The APK is uploaded as a workflow artifact when the build succeeds.
+CI APK version codes advance with the GitHub Actions run number. Debug APK signing keys can differ between build environments; Android may require uninstalling an APK signed with a different key before installing a new one.
 
 ## Manual duplex workflow
 
-1. Open **Set up printer** and complete the two-sheet calibration.
-2. Choose a PDF.
-3. Print the front-side pass (odd pages).
-4. Follow the saved paper handling instructions and reinsert the stack.
-5. Print the back-side pass (even pages, with calibrated order and orientation).
+1. Calibrate each printer and paper-feed configuration.
+2. Choose a PDF and select the pages to print.
+3. Print the front pass and wait for the job to finish.
+4. Follow the on-screen instructions, turn and reload the complete stack, and confirm both completion and reloading.
+5. Print the back pass. If the document or print settings change after the front pass, the app invalidates that pass and asks you to restart.
 
 See [Printer calibration guide](docs/PRINTER-CALIBRATION.md).
 
-## Printer compatibility
+## Important limitations
 
-The Android system print service handles printer discovery and communication. Epson L3250 is a target for real-device testing; compatibility is not yet certified. The app does not implement Epson's proprietary protocol.
+- Android's system Print Framework performs actual printer discovery and communication. FlipDuplex does not implement Epson's proprietary protocol or submit print jobs directly over IPP.
+- The IPP feature sends only a read-only Get-Printer-Attributes request. It uses HTTP and is restricted to private/local-network addresses; use it only on a trusted Wi-Fi network.
+- Physical paper-feed behavior depends on printer, driver, paper size, tray and reload direction. The Epson L3250 is a target for hands-on testing, not certified compatibility.
+- Print history records jobs submitted to Android's print service; it cannot confirm that the printer physically completed them.
+- PDF print-pass generation currently renders source pages through Android's PDF renderer before composing the pass. The PDF merge/extract/reorder/edit tools preserve PDF page content, but rasterized print passes may not match native-vector output quality. Test a page with small text before printing a long or important document.
+- The app has automated build and unit-test coverage, but the latest changes still need physical validation on an Epson L3250.
 
 ## Privacy
 
-Documents are processed locally. The app does not upload files or require an account.
+Documents and printer profiles are processed or stored locally. The app does not upload documents or require an account.
 
 ## Licence
 
 GPL-3.0-only. See [LICENSE](LICENSE).
-
-
-## Photo printing
-
-The photo workflow supports selecting multiple images and arranging 1, 2, or 4 photos per sheet. Choose A4, A5, or 4×6 paper, portrait or landscape orientation, and a 0–15 mm page margin. Images are downsampled during PDF generation to reduce memory use on phones. The layout uses aspect-fit placement so the complete photo remains visible; it does not crop to fill each cell.
-
-The Android print screen still controls the final printer selection and printer-specific options. Confirm the paper size loaded in the printer before printing. Image EXIF orientation handling and physical-printer validation remain follow-up items.
