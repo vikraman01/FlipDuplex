@@ -29,10 +29,15 @@ class DuplexPassSettingsTest {
         val current = original.copy(
             documentId = "content://handout.pdf",
             documentLabel = "handout.pdf",
-            pageSelection = "1-5"
+            pageSelection = "1-5",
+            pageCount = 8
         )
         assertEquals(
-            listOf("Document: notes.pdf → handout.pdf", "Page selection: All pages → 1-5"),
+            listOf(
+                "Document: notes.pdf → handout.pdf",
+                "Page selection: All pages → 1-5",
+                "Page count: 20 → 8"
+            ),
             original.differencesFrom(current)
         )
     }
@@ -42,6 +47,8 @@ class DuplexPassSettingsTest {
         val current = original.copy(
             pagesPerSheet = 2,
             booklet = true,
+            grayscale = true,
+            paperExit = PaperExit.TOP,
             paperInput = PaperInput.FRONT,
             outputSide = OutputSide.BLANK_SIDE_UP
         )
@@ -49,7 +56,9 @@ class DuplexPassSettingsTest {
             listOf(
                 "Pages per sheet: 1 → 2",
                 "Booklet mode: Off → On",
+                "Grayscale: Off → On",
                 "Paper input: Rear tray → Front tray",
+                "Paper output: Front tray → Top tray",
                 "Printed side: Printed side up → Blank side up"
             ),
             original.differencesFrom(current)
