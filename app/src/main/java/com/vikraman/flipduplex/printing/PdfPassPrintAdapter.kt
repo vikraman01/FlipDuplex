@@ -82,11 +82,15 @@ class PdfPassPrintAdapter(
                     val cellWidth = sheetWidth / columns
                     val cellHeight = sheetHeight / rows
                     val written = mutableListOf<PageRange>()
-                    requested.forEach { outputIndex ->
-                        if (cancellationSignal.isCanceled) { callback.onWriteCancelled(); return }
+                    for (outputIndex in requested) {
+                        if (cancellationSignal.isCanceled) {
+                            callback.onWriteCancelled()
+                            return
+                        }
                         val info = PdfDocument.PageInfo.Builder(sheetWidth, sheetHeight, outputIndex + 1).create()
                         val output = document.startPage(info)
                         val canvas = output.canvas
+                        var cancelledOnPage = false
                         if (rotatePages180) {
                             canvas.save()
                             canvas.rotate(180f, sheetWidth / 2f, sheetHeight / 2f)
@@ -94,6 +98,10 @@ class PdfPassPrintAdapter(
                         try {
                             canvas.drawColor(android.graphics.Color.WHITE)
                             for (slot in 0 until slotsPerSheet) {
+                                if (cancellationSignal.isCanceled) {
+                                    cancelledOnPage = true
+                                    break
+                                }
                                 val sourceIndex = outputIndex * slotsPerSheet + slot
                                 if (sourceIndex >= sourcePages.size) break
                                 val sourcePage = sourcePages[sourceIndex]
@@ -101,7 +109,8 @@ class PdfPassPrintAdapter(
                                 renderer.openPage(sourcePage).use { page ->
                                     val w = page.width.coerceAtLeast(1)
                                     val h = page.height.coerceAtLeast(1)
-                                    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                    val (bitmapWidth, bitmapHeight) = PdfRenderDimensions.fit(w, h)
+                                    val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
                                     try {
                                         bitmap.eraseColor(android.graphics.Color.WHITE)
                                         page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
@@ -120,8 +129,12 @@ class PdfPassPrintAdapter(
                             }
                         } finally {
                             if (rotatePages180) canvas.restore()
+                            document.finishPage(output)
                         }
-                        document.finishPage(output)
+                        if (cancelledOnPage) {
+                            callback.onWriteCancelled()
+                            return
+                        }
                         written.add(PageRange(outputIndex, outputIndex))
                     }
                     FileOutputStream(destination.fileDescriptor).use { document.writeTo(it) }
