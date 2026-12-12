@@ -15,8 +15,15 @@ data class IppProbeResult(
 object IppCapabilityProbe {
     suspend fun probe(host: String, port: Int, resource: String): IppProbeResult = withContext(Dispatchers.IO) {
         require(host.isNotBlank()) { "Enter the printer IP address or host name." }
+        require(host.none { it.isWhitespace() || it in "/?#@" }) { "Enter only a printer IP address or host name." }
         require(port in 1..65535) { "Port must be between 1 and 65535." }
-        require(resource.startsWith("/") && !resource.contains("..")) { "IPP path must start with /." }
+        require(
+            resource.startsWith("/") &&
+                !resource.contains("..") &&
+                !resource.contains('?') &&
+                !resource.contains('#') &&
+                resource.none { it.isWhitespace() }
+        ) { "Enter a valid IPP resource path beginning with /." }
         val printerUri = "ipp://$host:$port$resource"
         val body = buildRequest(printerUri)
         val connection = (URL("http://$host:$port$resource").openConnection() as HttpURLConnection).apply {
@@ -35,7 +42,8 @@ object IppCapabilityProbe {
             val response = stream?.use { it.readBytes() } ?: byteArrayOf()
             if (status !in 200..299) throw IllegalStateException("Printer returned HTTP $status. Check the IPP path and port.")
             if (response.size < 8) throw IllegalStateException("The device responded, but did not return a valid IPP response.")
-            if ((response[0].toInt() and 0xff) != 2) throw IllegalStateException("Unexpected IPP response version.")
+            val majorVersion = response[0].toInt() and 0xff
+            if (majorVersion !in 1..2) throw IllegalStateException("Unsupported IPP response version.")
             val ippStatus = ((response[2].toInt() and 0xff) shl 8) or (response[3].toInt() and 0xff)
             IppProbeResult(status, ippStatus, parseAttributes(response))
         } finally {
@@ -60,7 +68,10 @@ object IppCapabilityProbe {
         listOf("printer-name", "printer-state", "printer-state-reasons", "document-format-supported",
             "media-supported", "printer-resolution-supported", "sides-supported",
             "print-color-mode-supported", "copies-supported", "urf-supported",
-            "pwg-raster-document-type-supported").forEach { attr(0x44, "requested-attributes", it) }
+            "pwg-raster-document-type-supported").forEachIndexed { index, requestedAttribute ->
+            // IPP multi-valued attributes repeat the value with an empty name after the first item.
+            attr(0x44, if (index == 0) "requested-attributes" else "", requestedAttribute)
+        }
         byte(0x03)
         return out.toByteArray()
     }
