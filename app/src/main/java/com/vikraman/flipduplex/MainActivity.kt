@@ -178,9 +178,14 @@ class MainActivity : ComponentActivity() {
                                 val width = 144
                                 val height = (width.toFloat() * page.height / page.width.coerceAtLeast(1)).toInt().coerceAtLeast(1)
                                 val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                                bitmap.eraseColor(android.graphics.Color.WHITE)
-                                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                pageThumbnails.add((index + 1) to bitmap)
+                                try {
+                                    bitmap.eraseColor(android.graphics.Color.WHITE)
+                                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                    pageThumbnails.add((index + 1) to bitmap)
+                                } catch (error: Exception) {
+                                    bitmap.recycle()
+                                    throw error
+                                }
                             }
                         }
                     }
