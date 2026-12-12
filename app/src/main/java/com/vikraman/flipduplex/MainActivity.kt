@@ -935,6 +935,16 @@ private fun FlipDuplexScreen(
     val navy = androidx.compose.ui.graphics.Color(0xFF142B4A)
     val blue = MaterialTheme.colorScheme.primary
     var selectedTool by remember { mutableStateOf("print") }
+    var pendingDuplexChange by remember { mutableStateOf<String?>(null) }
+    var pendingDuplexChangeAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun requestDuplexChange(label: String, action: () -> Unit) {
+        if (frontPassStarted) {
+            pendingDuplexChange = label
+            pendingDuplexChangeAction = action
+        } else {
+            action()
+        }
+    }
     val bookletSheets = remember(pageRange, pageCount, bookletMode) {
         if (bookletMode) buildBookletPreview(pageRange, pageCount) else emptyList()
     }
@@ -976,7 +986,7 @@ private fun FlipDuplexScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = androidx.compose.ui.graphics.Color(0xFFD5E0EE)
                 )
-                Button(onClick = onCalibrate, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { requestDuplexChange("printer calibration") { onCalibrate() } }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (calibrated) "Review printer setup" else "Set up your printer")
                 }
             }
@@ -1007,7 +1017,7 @@ private fun FlipDuplexScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         savedPrintPresets.forEach { name ->
                             OutlinedButton(
-                                onClick = { onSelectPrintPreset(name) },
+                                onClick = { requestDuplexChange("print preset") { onSelectPrintPreset(name) } },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text(name, modifier = Modifier.weight(1f)) }
                         }
@@ -1030,7 +1040,7 @@ private fun FlipDuplexScreen(
                 if (savedProfiles.isNotEmpty()) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         savedProfiles.forEach { name ->
-                            FilterChip(selected = name == profileName, onClick = { onSelectProfile(name) }, label = { Text(name) })
+                            FilterChip(selected = name == profileName, onClick = { requestDuplexChange("printer profile") { onSelectProfile(name) } }, label = { Text(name) })
                         }
                     }
                 }
@@ -1053,7 +1063,7 @@ private fun FlipDuplexScreen(
                         if (pageCount > 0) Text("$pageCount pages", style = MaterialTheme.typography.labelMedium, color = blue)
                     }
                 }
-                Button(onClick = onChoose, modifier = Modifier.fillMaxWidth()) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
+                Button(onClick = { requestDuplexChange("selected PDF") { onChoose() } }, modifier = Modifier.fillMaxWidth()) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
                 HorizontalDivider()
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
@@ -1100,7 +1110,7 @@ private fun FlipDuplexScreen(
                 items(visualPageOrder.mapNotNull { number -> pageThumbnails.firstOrNull { it.first == number } }, key = { it.first }) { item ->
                     val selected = selectedPreviewPages.isEmpty() || selectedPreviewPages.contains(item.first)
                     Card(
-                        modifier = Modifier.width(104.dp).clickable { onTogglePreviewPage(item.first) },
+                        modifier = Modifier.width(104.dp).clickable { requestDuplexChange("page selection") { onTogglePreviewPage(item.first) } },
                         colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
                         border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
                     ) {
@@ -1125,7 +1135,7 @@ private fun FlipDuplexScreen(
                 Text("Showing first " + pageThumbnails.size + " of " + pageCount + " pages. Use the page-range field for later pages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onClearPreviewSelection, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear selection") }
+                TextButton(onClick = { requestDuplexChange("page selection") { onClearPreviewSelection() } }, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear selection") }
                 TextButton(onClick = onSaveVisualOrder, enabled = pageCount > 1) { Text("Save visual order") }
             }
         }
@@ -1156,7 +1166,7 @@ private fun FlipDuplexScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 4).forEach { count ->
-                        FilterChip(selected = pdfPagesPerSheet == count, onClick = { onPdfPagesPerSheet(count) }, enabled = !bookletMode, label = { Text(if (count == 1) "1 page" else "$count pages") })
+                        FilterChip(selected = pdfPagesPerSheet == count, onClick = { requestDuplexChange("pages per sheet") { onPdfPagesPerSheet(count) } }, enabled = !bookletMode, label = { Text(if (count == 1) "1 page" else "$count pages") })
                     }
                 }
                 Text(
@@ -1174,7 +1184,7 @@ private fun FlipDuplexScreen(
             ListItem(
                 headlineContent = { Text("Booklet layout") },
                 supportingContent = { Text("Pages are automatically reordered for folding. If the selected page count is not divisible by four, blank pages are added at the end.") },
-                trailingContent = { Switch(checked = bookletMode, onCheckedChange = onBookletMode) }
+                trailingContent = { Switch(checked = bookletMode, onCheckedChange = { value -> requestDuplexChange("booklet mode") { onBookletMode(value) } }) }
             )
         }
 
@@ -1205,7 +1215,7 @@ private fun FlipDuplexScreen(
             ListItem(
                 headlineContent = { Text("Grayscale printing") },
                 supportingContent = { Text("Convert PDF pages to black and white. This may reduce colour-ink use; actual ink savings depend on printer settings.") },
-                trailingContent = { Switch(checked = grayscalePdf, onCheckedChange = onGrayscalePdf) }
+                trailingContent = { Switch(checked = grayscalePdf, onCheckedChange = { value -> requestDuplexChange("grayscale setting") { onGrayscalePdf(value) } }) }
             )
         }
 
@@ -1214,7 +1224,7 @@ private fun FlipDuplexScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = pageRange,
-                    onValueChange = onPageRangeChange,
+                    onValueChange = { value -> requestDuplexChange("page selection") { onPageRangeChange(value) } },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Page range") },
                     placeholder = { Text("All pages or 1-5, 8, 10-12") },
@@ -1229,9 +1239,9 @@ private fun FlipDuplexScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onPagePreset("all") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("All") }
-                    OutlinedButton(onClick = { onPagePreset("odd") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Odd") }
-                    OutlinedButton(onClick = { onPagePreset("even") }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Even") }
+                    OutlinedButton(onClick = { requestDuplexChange("page selection") { onPagePreset("all") } }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("All") }
+                    OutlinedButton(onClick = { requestDuplexChange("page selection") { onPagePreset("odd") } }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Odd") }
+                    OutlinedButton(onClick = { requestDuplexChange("page selection") { onPagePreset("even") } }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Even") }
                 }
             }
         }
@@ -1278,7 +1288,8 @@ private fun FlipDuplexScreen(
         if (selectedTool == "duplex") {
         DuplexWorkflowScreen(
             pageCount = pageCount, pageRange = pageRange,
-            onPageRangeChange = onPageRangeChange, onPagePreset = onPagePreset,
+            onPageRangeChange = { value -> requestDuplexChange("page selection") { onPageRangeChange(value) } },
+            onPagePreset = { preset -> requestDuplexChange("page selection") { onPagePreset(preset) } },
             frontPassStarted = frontPassStarted,
             frontPassInvalidationReason = frontPassInvalidationReason,
             frontPassDifferences = frontPassDifferences,
@@ -1287,7 +1298,9 @@ private fun FlipDuplexScreen(
             paperInput = paperInput,
             backOrientation = backOrientation, backOrder = backOrder,
             grayscale = grayscalePdf, pagesPerSheet = pdfPagesPerSheet, bookletMode = bookletMode,
-            onGrayscaleChange = onGrayscalePdf, onPagesPerSheetChange = onPdfPagesPerSheet, onBookletChange = onBookletMode,
+            onGrayscaleChange = { value -> requestDuplexChange("grayscale setting") { onGrayscalePdf(value) } },
+            onPagesPerSheetChange = { value -> requestDuplexChange("pages per sheet") { onPdfPagesPerSheet(value) } },
+            onBookletChange = { value -> requestDuplexChange("booklet mode") { onBookletMode(value) } },
             onBackOrder = onBackOrder, onPrintFront = onPrintFront,
             onPrintBack = onPrintBack, onConfirmFrontPrint = onConfirmFrontPrint,
             onSingleSided = onPrintSingle
@@ -1307,6 +1320,34 @@ private fun FlipDuplexScreen(
             }
         }
         Text("Files remain on this device. Printing is handled by Android's print service.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+    pendingDuplexChange?.let { label ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingDuplexChange = null
+                pendingDuplexChangeAction = null
+            },
+            title = { Text("Change $label?") },
+            text = {
+                Text("The front-side print has already been submitted. Changing this setting will invalidate that pass, so you must print the front sides again before printing the backs.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onInvalidateFrontPass("$label changed after the front-side pass was submitted.")
+                    val action = pendingDuplexChangeAction
+                    pendingDuplexChange = null
+                    pendingDuplexChangeAction = null
+                    action?.invoke()
+                }) { Text("Change and restart") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    pendingDuplexChange = null
+                    pendingDuplexChangeAction = null
+                }) { Text("Keep current settings") }
+            }
+        )
     }
 }
 
@@ -1871,7 +1912,7 @@ private fun DuplexWorkflowScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = pageRange == "All pages", onClick = { onPagePreset("all") }, label = { Text("All pages") })
+                                FilterChip(selected = pageRange == "All pages", onClick = { requestDuplexChange("page selection") { onPagePreset("all") } }, label = { Text("All pages") })
                                 FilterChip(selected = pageRange != "All pages", onClick = { onPageRangeChange("1-" + pageCount.coerceAtLeast(1)) }, label = { Text("Choose pages") })
                             }
                             OutlinedTextField(value = pageRange, onValueChange = onPageRangeChange, label = { Text("Page range") }, placeholder = { Text("1-5, 8, 10-12") }, singleLine = true, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth())
