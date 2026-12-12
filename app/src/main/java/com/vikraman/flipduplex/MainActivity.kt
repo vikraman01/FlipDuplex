@@ -550,8 +550,7 @@ class MainActivity : ComponentActivity() {
         backOrientation = backOrientation,
         paperExit = exitChoice,
         paperInput = inputChoice,
-        outputSide = outputChoice,
-        printerProfile = profileName
+        outputSide = outputChoice
     )
 
     private fun invalidateFrontPass(reason: String) {
