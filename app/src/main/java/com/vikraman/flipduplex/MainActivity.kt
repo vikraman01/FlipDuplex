@@ -321,8 +321,11 @@ class MainActivity : ComponentActivity() {
                             onPageOrderInput = { pageOrderInput = it },
                             onMergePdfs = { chooseMergePdfs.launch(arrayOf("application/pdf")) },
                             onCreatePagePdf = {
-                                if (selectedPdf == null) status = "Choose a PDF first."
-                                else {
+                                if (selectedPdf == null) {
+                                    status = "Choose a PDF first."
+                                } else if (PdfPageSelection.parseSequence(pageOrderInput, pageCount) == null) {
+                                    status = "Enter a valid page sequence, for example 3, 1, 2, 5-8."
+                                } else {
                                     pendingPdfOperation = "extract"
                                     createPdfOutput.launch("selected-pages.pdf")
                                 }
