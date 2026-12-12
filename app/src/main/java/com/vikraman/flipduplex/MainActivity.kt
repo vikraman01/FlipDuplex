@@ -648,7 +648,8 @@ class MainActivity : ComponentActivity() {
             frontPassStarted = true
             status = "Front-side print dialog opened. Finish printing, reinsert the stack using the saved instructions, then print backs."
         } else {
-            status = "Back-side print dialog opened. Check the completed stack."
+            frontPassStarted = false
+            status = "Back-side print dialog opened. This duplex pass is now consumed; start a new front pass before printing backs again."
         }
     }
 }
