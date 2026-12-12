@@ -1696,8 +1696,8 @@ private fun DuplexWorkflowScreen(
     onBookletChange: (Boolean) -> Unit,
     backOrder: PageOrder,
     onBackOrder: (PageOrder) -> Unit,
-    onPrintFront: () -> Unit,
-    onPrintBack: () -> Unit,
+    onPrintFront: () -> Boolean,
+    onPrintBack: () -> Boolean,
     onSingleSided: () -> Unit
 ) {
     var step by remember { mutableIntStateOf(0) }
