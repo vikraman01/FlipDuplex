@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:label="FlipDuplex"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
