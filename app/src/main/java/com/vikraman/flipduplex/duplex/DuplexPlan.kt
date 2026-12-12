@@ -36,7 +36,15 @@ object DuplexPlan {
         side: PageSide,
         order: PageOrder,
         selectedPages: Set<Int>
-    ): List<Int> = pages(pageCount, side, order).filter { it + 1 in selectedPages }
+        ,
+        pagesPerSheet: Int = 1
+    ): List<Int> {
+        val selected = pages(pageCount, side, PageOrder.NORMAL).filter { it + 1 in selectedPages }
+        val sheetSize = pagesPerSheet.coerceIn(1, 4)
+        return if (side == PageSide.BACK && order == PageOrder.REVERSE) {
+            selected.chunked(sheetSize).asReversed().flatten()
+        } else selected
+    }
 
     /** A regular manual-duplex job needs content for both physical sides. */
     fun hasPagesOnBothSides(selectedPages: Collection<Int>): Boolean =
