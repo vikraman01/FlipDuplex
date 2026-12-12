@@ -11,7 +11,14 @@ import android.print.PrintDocumentInfo
 import java.io.FileOutputStream
 
 /** Generates the two numbered calibration sheets used to discover manual-duplex feed order. */
-class PrinterTestPrintAdapter(private val labels: List<Int>) : PrintDocumentAdapter() {
+class PrinterTestPrintAdapter(
+    private val labels: List<Int>,
+    private val sideLabel: String
+) : PrintDocumentAdapter() {
+    init {
+        require(labels.isNotEmpty()) { "Calibration must contain at least one page." }
+        require(sideLabel == "FRONT" || sideLabel == "BACK") { "Calibration side must be FRONT or BACK." }
+    }
     override fun onLayout(
         oldAttributes: PrintAttributes?,
         newAttributes: PrintAttributes,
@@ -36,14 +43,20 @@ class PrinterTestPrintAdapter(private val labels: List<Int>) : PrintDocumentAdap
         cancellationSignal: CancellationSignal,
         callback: WriteResultCallback
     ) {
+        val requested = labels.indices.filter { index -> pages.any { index in it.start..it.end } }
+        if (requested.isEmpty()) {
+            callback.onWriteFinished(emptyArray())
+            return
+        }
         val document = PdfDocument()
+        val written = mutableListOf<PageRange>()
         try {
-            labels.forEachIndexed { index, label ->
+            requested.forEach { index ->
                 if (cancellationSignal.isCanceled) {
                     callback.onWriteCancelled()
                     return
                 }
-                if (pages.none { index in it.start..it.end }) return@forEachIndexed
+                val label = labels[index]
                 val info = PdfDocument.PageInfo.Builder(595, 842, index + 1).create()
                 val page = document.startPage(info)
                 val canvas = page.canvas
@@ -57,12 +70,13 @@ class PrinterTestPrintAdapter(private val labels: List<Int>) : PrintDocumentAdap
                     textAlign = Paint.Align.CENTER
                     textSize = 28f
                 }
-                canvas.drawText("FLIPDUPLEX CALIBRATION - FRONT", 297.5f, 80f, small)
+                canvas.drawText("FLIPDUPLEX CALIBRATION - $sideLabel", 297.5f, 80f, small)
                 canvas.drawText("TOP EDGE ↑", 297.5f, 790f, small)
                 document.finishPage(page)
+                written.add(PageRange(index, index))
             }
             FileOutputStream(destination.fileDescriptor).use { document.writeTo(it) }
-            callback.onWriteFinished(arrayOf(PageRange(0, labels.size - 1)))
+            callback.onWriteFinished(written.toTypedArray())
         } catch (error: Exception) {
             callback.onWriteFailed(error.message ?: "Could not create calibration pages.")
         } finally {
