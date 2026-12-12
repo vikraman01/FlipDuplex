@@ -382,6 +382,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        pageThumbnails.forEach { (_, bitmap) ->
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+        pageThumbnails.clear()
+        super.onDestroy()
+    }
+
     private fun printSelectedImage() {
         if (selectedImages.isEmpty()) return
         val sizes = mapOf("A4" to (8270 to 11690), "A5" to (5830 to 8270), "4×6" to (4000 to 6000))
