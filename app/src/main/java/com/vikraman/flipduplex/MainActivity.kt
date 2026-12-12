@@ -191,8 +191,6 @@ class MainActivity : ComponentActivity() {
             pdfLoadGeneration += 1
             val loadGeneration = pdfLoadGeneration
             invalidateFrontPass("A different PDF document was selected.")
-            frontPassSnapshot = null
-            frontPassInvalidationReason = null
             pageCount = 0
             pageThumbnails.forEach { if (!it.second.isRecycled) it.second.recycle() }
             pageThumbnails.clear()
@@ -360,7 +358,7 @@ class MainActivity : ComponentActivity() {
                             "settings" -> SimpleFlipPage("Settings", onBack = { currentPage = "home" }) {
                                 ListItem(headlineContent = { Text("Active printer") }, supportingContent = { Text(profileName) })
                                 ListItem(headlineContent = { Text("Printer calibration") }, supportingContent = { Text(if (calibrated) "Setup saved" else "Setup required") })
-                                Button(onClick = { frontPassStarted = false; wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
+                                Button(onClick = { invalidateFrontPass("Printer calibration was opened."); wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = { currentPage = "network" }, modifier = Modifier.fillMaxWidth()) { Text("Connect to Wi-Fi printer") }
                                 Text("Direct IPP capability checks use plain HTTP only for private/local-network addresses. Use a trusted Wi-Fi network; Android Print Service remains the printing fallback.", style = MaterialTheme.typography.bodySmall)
@@ -603,7 +601,7 @@ class MainActivity : ComponentActivity() {
 
     private fun printSelectedImage() {
         if (selectedImages.isEmpty()) return
-        frontPassStarted = false
+        invalidateFrontPass("A photo print job was started instead of the duplex pass.")
         val sizes = mapOf("A4" to (8270 to 11690), "A5" to (5830 to 8270), "4×6" to (4000 to 6000))
         val base = sizes[photoPaper] ?: sizes.getValue("A4")
         val width = if (photoLandscape) base.second else base.first
@@ -630,7 +628,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun printCalibrationPass(front: Boolean) {
-        frontPassStarted = false
+        invalidateFrontPass("A printer calibration test was started.")
         val pages = if (front) listOf(3, 1) else listOf(2, 4)
         if (submitPrintJob(
                 if (front) "FlipDuplex calibration - front test" else "FlipDuplex calibration - back test",
@@ -674,13 +672,6 @@ class MainActivity : ComponentActivity() {
         val nextBookletMode = values[2].toBooleanStrictOrNull() ?: false
         val nextPagesPerSheet = if (nextBookletMode) 1 else values[0].toIntOrNull()?.coerceIn(1, 4) ?: 1
         val nextGrayscalePdf = values[1].toBooleanStrictOrNull() ?: false
-        if (pdfPagesPerSheet != nextPagesPerSheet ||
-            grayscalePdf != nextGrayscalePdf ||
-            bookletMode != nextBookletMode
-        ) {
-            // The reverse pass must use exactly the settings used for the front pass.
-            frontPassStarted = false
-        }
         pdfPagesPerSheet = nextPagesPerSheet
         grayscalePdf = nextGrayscalePdf
         bookletMode = nextBookletMode
@@ -723,7 +714,7 @@ class MainActivity : ComponentActivity() {
         backOrientation = runCatching { BackOrientation.valueOf(values[3]) }.getOrDefault(BackOrientation.RIGHT_WAY_UP)
         backOrder = runCatching { PageOrder.valueOf(values[4]) }.getOrDefault(PageOrder.REVERSE)
         profileName = name
-        frontPassStarted = false
+        invalidateFrontPass("A different printer profile was selected.")
         calibrated = prefs.getBoolean("profileCalibrated:$name", prefs.getBoolean("calibrated", false))
         prefs.edit()
             .putString("activeProfile", name)
@@ -738,7 +729,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveCalibration() {
-        frontPassStarted = false
+        invalidateFrontPass("Printer calibration settings were changed.")
         backOrder = if (backTestNumber == 4) PageOrder.REVERSE else PageOrder.NORMAL
         prefs.edit()
             .putBoolean("calibrated", true)
@@ -776,7 +767,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun printSingleSided() {
-        frontPassStarted = false
+        invalidateFrontPass("A single-sided print job was started instead of the duplex pass.")
         val uri = selectedPdf ?: return
         if (pageCount <= 0) return
         val allowedPages = parsePageRange(pageRange, pageCount)
@@ -903,6 +894,9 @@ private fun FlipDuplexScreen(
     status: String,
     backOrder: PageOrder,
     frontPassStarted: Boolean,
+    frontPassInvalidationReason: String?,
+    frontPassDifferences: List<String>,
+    onInvalidateFrontPass: (String) -> Unit,
     calibrated: Boolean,
     paperExit: PaperExit,
     paperInput: PaperInput,
@@ -1285,8 +1279,12 @@ private fun FlipDuplexScreen(
         DuplexWorkflowScreen(
             pageCount = pageCount, pageRange = pageRange,
             onPageRangeChange = onPageRangeChange, onPagePreset = onPagePreset,
-            frontPassStarted = frontPassStarted, paperExit = paperExit,
-            paperInput = paperInput, outputSide = outputSide,
+            frontPassStarted = frontPassStarted,
+            frontPassInvalidationReason = frontPassInvalidationReason,
+            frontPassDifferences = frontPassDifferences,
+            onInvalidateFrontPass = onInvalidateFrontPass,
+            paperExit = paperExit,
+            paperInput = paperInput,
             backOrientation = backOrientation, backOrder = backOrder,
             grayscale = grayscalePdf, pagesPerSheet = pdfPagesPerSheet, bookletMode = bookletMode,
             onGrayscaleChange = onGrayscalePdf, onPagesPerSheetChange = onPdfPagesPerSheet, onBookletChange = onBookletMode,
@@ -1821,6 +1819,9 @@ private fun DuplexWorkflowScreen(
     onPageRangeChange: (String) -> Unit,
     onPagePreset: (String) -> Unit,
     frontPassStarted: Boolean,
+    frontPassInvalidationReason: String?,
+    frontPassDifferences: List<String>,
+    onInvalidateFrontPass: (String) -> Unit,
     paperExit: PaperExit,
     paperInput: PaperInput,
     outputSide: OutputSide,
