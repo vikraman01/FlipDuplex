@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.print.PrintManager
 import android.print.PrintAttributes
+import android.print.PrintJob
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Choose a PDF to begin.")
     private var backOrder by mutableStateOf(PageOrder.REVERSE)
     private var frontPassStarted by mutableStateOf(false)
+    private var frontPassJob: PrintJob? = null
     private var wizardOpen by mutableStateOf(false)
     private var wizardStep by mutableIntStateOf(0)
     private var guideStep by mutableIntStateOf(0)
@@ -442,6 +444,7 @@ class MainActivity : ComponentActivity() {
                             onPrintSingle = { printSingleSided() },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
+                            onConfirmFrontPrint = { confirmFrontPassFinished() },
                             onBackOrder = { backOrder = it },
                             onCalibrate = { frontPassStarted = false; wizardStep = 0; guideStep = 0; wizardOpen = true }
                         )
@@ -464,14 +467,50 @@ class MainActivity : ComponentActivity() {
         title: String,
         adapter: android.print.PrintDocumentAdapter,
         attributes: PrintAttributes? = null
-    ): Boolean {
+    ): PrintJob? {
         return try {
             val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
             manager.print(title, adapter, attributes)
-            true
         } catch (error: Exception) {
             status = "Unable to open Android's print dialog: ${error.message ?: "Unknown error"}"
-            false
+            null
+        }
+    }
+
+    /** Allow the reverse pass only after Android's print service reports the front job completed. */
+    private fun confirmFrontPassFinished(): Boolean {
+        if (!frontPassStarted) {
+            status = "The front pass is no longer valid. Print the front sides again."
+            return false
+        }
+        val job = frontPassJob
+        if (job == null) {
+            frontPassStarted = false
+            status = "The front print job could not be tracked. Start the front pass again."
+            return false
+        }
+        return when {
+            job.isCompleted -> true
+            job.isCancelled -> {
+                frontPassStarted = false
+                frontPassJob = null
+                status = "The front print job was cancelled. Restart the front pass before printing backs."
+                false
+            }
+            job.isFailed -> {
+                frontPassStarted = false
+                frontPassJob = null
+                status = "The front print job failed. Resolve the printer error and restart the front pass."
+                false
+            }
+            job.isBlocked -> {
+                status = "The front print job is blocked by the printer service. Resolve the issue before continuing."
+                false
+            }
+            else -> {
+                status = "Android's print service has not marked the front pass complete yet. Wait for printing to finish, then continue."
+                false
+            }
         }
     }
 
@@ -487,11 +526,11 @@ class MainActivity : ComponentActivity() {
             .setResolution(PrintAttributes.Resolution("photo", "Photo", 300, 300))
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
-        if (!submitPrintJob(
+        if (submitPrintJob(
                 "FlipDuplex photos",
                 ImagePrintAdapter(this, selectedImages.toList(), width, height, photosPerSheet, (photoMargin * 39.37f).toInt()),
                 attributes
-            )
+            ) == null
         ) return
         addHistory("Photos · ${selectedImages.size} image(s)")
         status = "Photo print dialog opened. Check paper size and orientation in the print screen."
@@ -707,7 +746,7 @@ class MainActivity : ComponentActivity() {
             status = "There are no pages in this pass."
             return false
         }
-        val submitted = submitPrintJob(
+        val submittedJob = submitPrintJob(
             "FlipDuplex - ${side.name.lowercase()} sides",
             PdfPassPrintAdapter(
                 this,
@@ -719,16 +758,21 @@ class MainActivity : ComponentActivity() {
                 booklet = bookletMode
             )
         )
-        if (!submitted) {
-            if (side == PageSide.FRONT) frontPassStarted = false
+        if (submittedJob == null) {
+            if (side == PageSide.FRONT) {
+                frontPassStarted = false
+                frontPassJob = null
+            }
             return false
         }
         addHistory("${pdfName ?: "PDF"} · ${side.name.lowercase()} sides")
         if (side == PageSide.FRONT) {
+            frontPassJob = submittedJob
             frontPassStarted = true
-            status = "Front-side print dialog opened. Finish printing, reinsert the stack using the saved instructions, then print backs."
+            status = "Front-side print dialog opened. The back pass unlocks only after Android reports this job complete."
         } else {
             frontPassStarted = false
+            frontPassJob = null
             status = "Back-side print dialog opened. This duplex pass is now consumed; start a new front pass before printing backs again."
         }
         return true
@@ -799,6 +843,7 @@ private fun FlipDuplexScreen(
     onPrintSingle: () -> Unit,
     onPrintFront: () -> Boolean,
     onPrintBack: () -> Boolean,
+    onConfirmFrontPrint: () -> Boolean,
     onBackOrder: (PageOrder) -> Unit,
     onCalibrate: () -> Unit
 ) {
@@ -1155,7 +1200,8 @@ private fun FlipDuplexScreen(
             grayscale = grayscalePdf, pagesPerSheet = pdfPagesPerSheet, bookletMode = bookletMode,
             onGrayscaleChange = onGrayscalePdf, onPagesPerSheetChange = onPdfPagesPerSheet, onBookletChange = onBookletMode,
             onBackOrder = onBackOrder, onPrintFront = onPrintFront,
-            onPrintBack = onPrintBack, onSingleSided = onPrintSingle
+            onPrintBack = onPrintBack, onConfirmFrontPrint = onConfirmFrontPrint,
+            onSingleSided = onPrintSingle
         )
 
         }
@@ -1698,6 +1744,7 @@ private fun DuplexWorkflowScreen(
     onBackOrder: (PageOrder) -> Unit,
     onPrintFront: () -> Boolean,
     onPrintBack: () -> Boolean,
+    onConfirmFrontPrint: () -> Boolean,
     onSingleSided: () -> Unit
 ) {
     var step by remember { mutableIntStateOf(0) }
@@ -1763,7 +1810,7 @@ private fun DuplexWorkflowScreen(
                 }
                 2 -> {
                     Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
-                    DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. Confirm the front pass has finished before continuing.")
+                    DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. The app checks that Android's print service reports the front job as completed before unlocking the back pass.")
                     if (!frontPassStarted) {
                         DuplexNotice("Front pass needs restarting", "The document or print settings changed after the front pass. Reset this workflow and print the front sides again.")
                     }
@@ -1833,7 +1880,7 @@ private fun DuplexWorkflowScreen(
                         onClick = { when (step) {
                             0 -> step = 1
                             1 -> if (onPrintFront()) { frontPrintConfirmed = false; paperReloaded = false; step = 2 }
-                            2 -> if (frontPassStarted && frontPrintConfirmed && paperReloaded) step = 3
+                            2 -> if (frontPassStarted && frontPrintConfirmed && paperReloaded && onConfirmFrontPrint()) step = 3
                             3 -> if (onPrintBack()) step = 4
                         } },
                         enabled = when (step) {
