@@ -58,6 +58,10 @@ object DuplexPlan {
         return groups.flatten()
     }
 
+    /** Returns a landscape physical sheet matching the source page's longer and shorter edges. */
+    fun bookletSheetDimensions(pageWidth: Int, pageHeight: Int): Pair<Int, Int> =
+        maxOf(pageWidth, pageHeight).coerceAtLeast(1) to minOf(pageWidth, pageHeight).coerceAtLeast(1)
+
     /** A regular manual-duplex job needs content for both physical sides. */
     fun hasPagesOnBothSides(selectedPages: Collection<Int>): Boolean =
         selectedPages.any { it % 2 == 1 } && selectedPages.any { it % 2 == 0 }
