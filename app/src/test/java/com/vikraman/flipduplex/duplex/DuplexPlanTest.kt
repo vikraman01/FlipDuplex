@@ -90,4 +90,12 @@ class DuplexPlanTest {
             DuplexPlan.bookletImposition(listOf(0), PageSide.BACK)
         )
     }
+
+    @Test fun bookletSheetUsesLandscapeDimensionsForPortraitSourcePages() {
+        assertEquals(842 to 595, DuplexPlan.bookletSheetDimensions(595, 842))
+    }
+
+    @Test fun bookletSheetKeepsLandscapeSourceDimensions() {
+        assertEquals(842 to 595, DuplexPlan.bookletSheetDimensions(842, 595))
+    }
 }
