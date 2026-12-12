@@ -41,4 +41,27 @@ object DuplexPlan {
     /** A regular manual-duplex job needs content for both physical sides. */
     fun hasPagesOnBothSides(selectedPages: Collection<Int>): Boolean =
         selectedPages.any { it % 2 == 1 } && selectedPages.any { it % 2 == 0 }
+
+    /**
+     * Imposes zero-based source pages onto booklet sheets. Missing pages are -1
+     * and become blank slots. Each physical sheet contributes two pages per side.
+     */
+    fun bookletImposition(sourcePages: List<Int>, side: PageSide): List<Int> {
+        if (sourcePages.isEmpty()) return emptyList()
+        val padded = sourcePages.toMutableList()
+        while (padded.size % 4 != 0) padded.add(-1)
+        val imposed = mutableListOf<Int>()
+        val sheetCount = padded.size / 4
+        repeat(sheetCount) { sheet ->
+            val offset = sheet * 2
+            if (side == PageSide.FRONT) {
+                imposed.add(padded[padded.lastIndex - offset])
+                imposed.add(padded[offset])
+            } else {
+                imposed.add(padded[offset + 1])
+                imposed.add(padded[padded.lastIndex - offset - 1])
+            }
+        }
+        return imposed
+    }
 }
