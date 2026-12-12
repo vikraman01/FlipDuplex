@@ -83,4 +83,11 @@ class DuplexPlanTest {
             DuplexPlan.pagesForSelection(16, PageSide.BACK, PageOrder.REVERSE, selected, 4)
         )
     }
+
+    @Test fun onePageBookletCanHaveACompletelyBlankBackSide() {
+        assertEquals(
+            listOf(-1, -1),
+            DuplexPlan.bookletImposition(listOf(0), PageSide.BACK)
+        )
+    }
 }
