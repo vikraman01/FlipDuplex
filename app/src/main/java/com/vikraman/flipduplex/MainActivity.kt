@@ -1886,6 +1886,15 @@ private fun DuplexWorkflowScreen(
     var frontPrintConfirmed by remember { mutableStateOf(false) }
     var showCustomize by remember { mutableStateOf(false) }
     val pages = remember(pageRange, pageCount) { parsePageRangeForUi(pageRange, pageCount) }
+    val frontPassWarning = buildString {
+        frontPassInvalidationReason?.takeIf { it.isNotBlank() }?.let { append(it) }
+        if (frontPassDifferences.isNotEmpty()) {
+            if (isNotEmpty()) append("\n")
+            append("Changed since the front pass:\n")
+            append(frontPassDifferences.joinToString("\n") { "• $it" })
+        }
+        if (isEmpty()) append("The front-side pass is no longer valid. Print the front sides again before printing backs.")
+    }
     val hasBothSides = bookletMode || DuplexPlan.hasPagesOnBothSides(pages)
     val blue = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1893,7 +1902,13 @@ private fun DuplexWorkflowScreen(
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Print on both sides", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = { step = 0; guideStep = 0; paperReloaded = false; frontPrintConfirmed = false }) { Text("Reset") }
+                TextButton(onClick = {
+                    if (frontPassStarted) onInvalidateFrontPass("The duplex workflow was reset.")
+                    step = 0
+                    guideStep = 0
+                    paperReloaded = false
+                    frontPrintConfirmed = false
+                }) { Text("Reset") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 listOf("Options", "Fronts", "Turn paper", "Backs").forEachIndexed { index, label ->
@@ -1945,7 +1960,7 @@ private fun DuplexWorkflowScreen(
                     Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
                     DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. The app checks that Android's print service reports the front job as completed before unlocking the back pass.")
                     if (!frontPassStarted) {
-                        DuplexNotice("Front pass needs restarting", "The document or print settings changed after the front pass. Reset this workflow and print the front sides again.")
+                        DuplexNotice("Front pass needs restarting", frontPassWarning)
                     }
                     DuplexIllustration(listOf("remove", "flip", "reload")[guideStep])
                     Text(listOf("Take the complete stack from the printer. Keep the sheets in the same order.", "Turn the stack over as shown. Do not shuffle individual sheets.", "Reload the stack into the " + (if (paperInput == PaperInput.BACK) "rear" else "front") + " tray, with the correct edge first.")[guideStep], style = MaterialTheme.typography.titleMedium)
@@ -1972,7 +1987,7 @@ private fun DuplexWorkflowScreen(
                     Text("Print the back sides", style = MaterialTheme.typography.headlineMedium)
                     Text("Check that the paper is reloaded correctly, then print.", color = muted)
                     if (!frontPassStarted) {
-                        DuplexNotice("Back pass locked", "The front pass is no longer valid. Reset the workflow and print the front sides again.")
+                        DuplexNotice("Back pass locked", frontPassWarning)
                     }
                     DuplexIllustration("back")
                     val backPages = if (bookletMode) {
