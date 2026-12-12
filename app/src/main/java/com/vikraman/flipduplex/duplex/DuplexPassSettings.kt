@@ -12,8 +12,7 @@ data class DuplexPassSettings(
     val backOrientation: BackOrientation,
     val paperExit: PaperExit,
     val paperInput: PaperInput,
-    val outputSide: OutputSide,
-    val printerProfile: String
+    val outputSide: OutputSide
 ) {
     /** Human-readable differences, ordered so the most important changes appear first. */
     fun differencesFrom(current: DuplexPassSettings): List<String> = buildList {
@@ -27,7 +26,6 @@ data class DuplexPassSettings(
         if (paperInput != current.paperInput) add("Paper input: ${input(paperInput)} → ${input(current.paperInput)}")
         if (paperExit != current.paperExit) add("Paper output: ${exit(paperExit)} → ${exit(current.paperExit)}")
         if (outputSide != current.outputSide) add("Printed side: ${output(outputSide)} → ${output(current.outputSide)}")
-        if (printerProfile != current.printerProfile) add("Printer profile: $printerProfile → ${current.printerProfile}")
     }
 
     private fun enabled(value: Boolean) = if (value) "On" else "Off"
