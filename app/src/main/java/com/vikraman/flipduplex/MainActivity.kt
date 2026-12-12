@@ -350,7 +350,11 @@ class MainActivity : ComponentActivity() {
                                     "even" -> (1..pageCount).filter { it % 2 == 0 }
                                     else -> (1..pageCount).toList()
                                 }
-                                pageRange = if (preset == "all") "All pages" else pages.joinToString(",")
+                                pageRange = when {
+                                    preset == "all" -> "All pages"
+                                    pages.isEmpty() -> "No pages selected"
+                                    else -> pages.joinToString(",")
+                                }
                                 selectedPreviewPages.clear()
                                 frontPassStarted = false
                                 selectedPreviewPages.addAll(pages.filter { it <= 20 })
