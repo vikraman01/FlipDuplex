@@ -25,4 +25,22 @@ class DuplexPlanTest {
         assertEquals(false, DuplexPlan.hasPagesOnBothSides(listOf(1, 3, 5)))
         assertEquals(false, DuplexPlan.hasPagesOnBothSides(listOf(2, 4)))
     }
+
+    @Test fun fourPageBookletUsesOuterSheetOrder() {
+        val source = listOf(0, 1, 2, 3)
+        assertEquals(listOf(3, 0), DuplexPlan.bookletImposition(source, PageSide.FRONT))
+        assertEquals(listOf(1, 2), DuplexPlan.bookletImposition(source, PageSide.BACK))
+    }
+
+    @Test fun eightPageBookletOrdersBothPhysicalSheetsCorrectly() {
+        val source = (0..7).toList()
+        assertEquals(listOf(7, 0, 5, 2), DuplexPlan.bookletImposition(source, PageSide.FRONT))
+        assertEquals(listOf(1, 6, 3, 4), DuplexPlan.bookletImposition(source, PageSide.BACK))
+    }
+
+    @Test fun fivePageBookletPadsTheMissingSlotsWithBlanks() {
+        val source = (0..4).toList()
+        assertEquals(listOf(-1, 0, -1, 2), DuplexPlan.bookletImposition(source, PageSide.FRONT))
+        assertEquals(listOf(1, -1, 3, 4), DuplexPlan.bookletImposition(source, PageSide.BACK))
+    }
 }
