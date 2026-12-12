@@ -284,8 +284,17 @@ class MainActivity : ComponentActivity() {
                             pageThumbnails = pageThumbnails.toList(),
                             selectedPreviewPages = selectedPreviewPages.toSet(),
                             onTogglePreviewPage = { page ->
-                                if (selectedPreviewPages.contains(page)) selectedPreviewPages.remove(page) else selectedPreviewPages.add(page)
-                                pageRange = if (selectedPreviewPages.isEmpty()) "All pages" else selectedPreviewPages.sorted().joinToString(",")
+                                val startNewSelection = pageRange == "All pages" && selectedPreviewPages.isEmpty()
+                                val selection = if (startNewSelection) {
+                                    mutableSetOf(page)
+                                } else {
+                                    (parsePageRange(pageRange, pageCount) ?: emptySet()).toMutableSet().apply {
+                                        if (!add(page)) remove(page)
+                                    }
+                                }
+                                pageRange = formatPageSelection(selection, pageCount)
+                                selectedPreviewPages.clear()
+                                selectedPreviewPages.addAll(selection.filter { it <= 20 })
                                 frontPassStarted = false
                             },
                             onClearPreviewSelection = {
@@ -1777,6 +1786,26 @@ private fun DuplexWorkflowScreen(
     }
 }
 
+
+private fun formatPageSelection(pages: Set<Int>, totalPages: Int): String {
+    if (pages.isEmpty()) return "No pages selected"
+    if (pages.size == totalPages && pages.minOrNull() == 1 && pages.maxOrNull() == totalPages) return "All pages"
+    val sorted = pages.sorted()
+    val ranges = mutableListOf<String>()
+    var start = sorted.first()
+    var end = start
+    for (page in sorted.drop(1)) {
+        if (page == end + 1) {
+            end = page
+        } else {
+            ranges.add(if (start == end) start.toString() else "$start-$end")
+            start = page
+            end = page
+        }
+    }
+    ranges.add(if (start == end) start.toString() else "$start-$end")
+    return ranges.joinToString(", ")
+}
 
 private fun parsePageRangeForUi(input: String, totalPages: Int): List<Int> {
     if (totalPages <= 0) return emptyList()
