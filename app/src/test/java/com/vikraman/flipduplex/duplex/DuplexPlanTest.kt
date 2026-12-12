@@ -75,4 +75,12 @@ class DuplexPlanTest {
         val selected = (1..5).toSet()
         assertEquals(listOf(1, 3, -1), DuplexPlan.pagesForSelection(5, PageSide.BACK, PageOrder.NORMAL, selected))
     }
+
+    @Test fun reverseBackOrderReversesCompleteFourUpSheets() {
+        val selected = (1..16).toSet()
+        assertEquals(
+            listOf(9, 11, 13, 15, 1, 3, 5, 7),
+            DuplexPlan.pagesForSelection(16, PageSide.BACK, PageOrder.REVERSE, selected, 4)
+        )
+    }
 }
