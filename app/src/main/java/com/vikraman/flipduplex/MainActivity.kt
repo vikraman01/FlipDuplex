@@ -203,7 +203,8 @@ class MainActivity : ComponentActivity() {
 
             lifecycleScope.launch {
                 val loaded = withContext(Dispatchers.IO) {
-                    val thumbnails = mutableListOf<Pair<Int, Bitmap>>()
+                    runCatching {
+                        val thumbnails = mutableListOf<Pair<Int, Bitmap>>()
                     try {
                         val count = contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
                             PdfRenderer(descriptor).use { renderer ->
@@ -237,6 +238,7 @@ class MainActivity : ComponentActivity() {
                             if (!bitmap.isRecycled) bitmap.recycle()
                         }
                         throw error
+                    }
                     }
                 }
 
