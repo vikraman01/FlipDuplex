@@ -61,7 +61,10 @@ class PdfPassPrintAdapter(
         try {
             context.contentResolver.openFileDescriptor(source, "r")?.use { descriptor ->
                 PdfRenderer(descriptor).use { renderer ->
-                    val firstSourcePage = sourcePages.firstOrNull { it >= 0 } ?: throw IllegalStateException("No printable pages in this pass.")
+                    // A one-page booklet can have a deliberately blank reverse side.
+                    // Use page 0 only to obtain sheet dimensions; all slots remain blank.
+                    val firstSourcePage = sourcePages.firstOrNull { it >= 0 } ?: 0
+                    require(firstSourcePage in 0 until renderer.pageCount) { "No valid source page is available for this print pass." }
                     val first = renderer.openPage(firstSourcePage)
                     val pageWidth = first.width.coerceAtLeast(1)
                     val sheetHeight = first.height.coerceAtLeast(1)
