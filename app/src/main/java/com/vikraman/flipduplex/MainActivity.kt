@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
                                 Button(onClick = { wizardStep = 0; guideStep = 0; wizardOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Calibrate printer") }
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = { currentPage = "network" }, modifier = Modifier.fillMaxWidth()) { Text("Connect to Wi-Fi printer") }
-                                Text("Direct IPP connection is experimental. Android Print Service remains available as a fallback.", style = MaterialTheme.typography.bodySmall)
+                                Text("Direct IPP capability checks use plain HTTP only for private/local-network addresses. Use a trusted Wi-Fi network; Android Print Service remains the printing fallback.", style = MaterialTheme.typography.bodySmall)
                                 Text("Manage printer profiles and paper-feed preferences from the Print screen.", style = MaterialTheme.typography.bodySmall)
                             }
                             "network" -> NetworkPrinterScreen(onBack = { currentPage = "settings" })
