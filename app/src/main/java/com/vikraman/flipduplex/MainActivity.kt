@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
         val pages = if (front) listOf(3, 1) else listOf(2, 4)
         manager.print(
             if (front) "FlipDuplex calibration - front test" else "FlipDuplex calibration - back test",
-            PrinterTestPrintAdapter(pages),
+            PrinterTestPrintAdapter(pages, if (front) "FRONT" else "BACK"),
             null
         )
         status = if (front) "Calibration front test sent to Android print service." else "Calibration back test sent to Android print service."
