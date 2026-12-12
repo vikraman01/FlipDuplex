@@ -545,10 +545,10 @@ class MainActivity : ComponentActivity() {
     private fun printCalibrationPass(front: Boolean) {
         frontPassStarted = false
         val pages = if (front) listOf(3, 1) else listOf(2, 4)
-        if (!submitPrintJob(
+        if (submitPrintJob(
                 if (front) "FlipDuplex calibration - front test" else "FlipDuplex calibration - back test",
                 PrinterTestPrintAdapter(pages, if (front) "FRONT" else "BACK")
-            )
+            ) == null
         ) return
         status = if (front) "Calibration front test sent to Android print service." else "Calibration back test sent to Android print service."
     }
@@ -702,7 +702,7 @@ class MainActivity : ComponentActivity() {
             status = "There are no pages selected for printing."
             return
         }
-        if (!submitPrintJob(
+        if (submitPrintJob(
                 "FlipDuplex - single-sided pages",
                 PdfPassPrintAdapter(
                     this,
@@ -713,7 +713,7 @@ class MainActivity : ComponentActivity() {
                     grayscale = grayscalePdf,
                     booklet = false
                 )
-            )
+            ) == null
         ) return
         addHistory("${pdfName ?: "PDF"} · single-sided · pages ${allowedPages.sorted().joinToString()}")
         status = "Single-sided print dialog opened for ${allowedPages.size} selected page(s)."
