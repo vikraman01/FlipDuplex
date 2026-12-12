@@ -588,7 +588,7 @@ class MainActivity : ComponentActivity() {
         }
         val pages = if (bookletMode) {
             DuplexPlan.bookletImposition(allowedPages.sorted().map { it - 1 }, side, order)
-        } else DuplexPlan.pagesForSelection(pageCount, side, order, allowedPages)
+        } else DuplexPlan.pagesForSelection(pageCount, side, order, allowedPages, pdfPagesPerSheet)
         if (pages.isEmpty()) {
             status = "There are no pages in this pass."
             return
@@ -1674,7 +1674,7 @@ private fun DuplexWorkflowScreen(
                         DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.BACK, backOrder)
                             .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
                     } else {
-                        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet()).joinToString { (it + 1).toString() }
+                        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet(), pagesPerSheet).joinToString { (it + 1).toString() }
                     }
                     Text("Back pass: " + backPages, style = MaterialTheme.typography.bodySmall, color = muted)
                     Text("Back-page order", style = MaterialTheme.typography.titleMedium)
