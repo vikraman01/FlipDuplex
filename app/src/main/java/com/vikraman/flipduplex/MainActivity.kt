@@ -156,6 +156,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val exportHistory = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destination ->
+        if (destination != null) {
+            val snapshot = printHistory.toList()
+            val result = runCatching {
+                contentResolver.openOutputStream(destination)?.bufferedWriter(Charsets.UTF_8)?.use { writer ->
+                    writer.write("FlipDuplex print history")
+                    writer.newLine()
+                    snapshot.forEach { entry ->
+                        writer.write(entry)
+                        writer.newLine()
+                    }
+                } ?: error("Unable to create the export file.")
+            }
+            status = result.fold(
+                { "Exported ${snapshot.size} print-history entr(y/ies)." },
+                { "History export failed: ${it.message ?: "Unknown error"}" }
+            )
+        }
+    }
+
     private val openPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -244,6 +264,7 @@ class MainActivity : ComponentActivity() {
                                 onAbout = { currentPage = "about" }
                             )
                             "history" -> SimpleFlipPage("History", onBack = { currentPage = "home" }) {
+                                var confirmClearHistory by remember { mutableStateOf(false) }
                                 if (printHistory.isEmpty()) Text("No print jobs yet.")
                                 else {
                                     printHistory.forEach { entry ->
@@ -251,14 +272,34 @@ class MainActivity : ComponentActivity() {
                                         HorizontalDivider()
                                     }
                                     Text("History records jobs submitted to Android's print service, not confirmed completed prints.", style = MaterialTheme.typography.bodySmall)
-                                    OutlinedButton(
-                                        onClick = {
-                                            printHistory.clear()
-                                            prefs.edit().remove("history").apply()
-                                            status = "Print history cleared."
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Clear print history") }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            onClick = { exportHistory.launch("flipduplex-print-history.txt") },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Export history") }
+                                        OutlinedButton(
+                                            onClick = { confirmClearHistory = true },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Clear history") }
+                                    }
+                                    if (confirmClearHistory) {
+                                        AlertDialog(
+                                            onDismissRequest = { confirmClearHistory = false },
+                                            title = { Text("Clear print history?") },
+                                            text = { Text("This permanently removes all saved print-history entries from this device.") },
+                                            confirmButton = {
+                                                TextButton(onClick = {
+                                                    printHistory.clear()
+                                                    prefs.edit().remove("history").apply()
+                                                    confirmClearHistory = false
+                                                    status = "Print history cleared."
+                                                }) { Text("Clear history") }
+                                            },
+                                            dismissButton = {
+                                                TextButton(onClick = { confirmClearHistory = false }) { Text("Cancel") }
+                                            }
+                                        )
+                                    }
                                 }
                             }
                             "settings" -> SimpleFlipPage("Settings", onBack = { currentPage = "home" }) {
@@ -401,7 +442,7 @@ class MainActivity : ComponentActivity() {
                             onPrintSingle = { printSingleSided() },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
-                            onBackOrder = { if (backOrder != it) frontPassStarted = false; backOrder = it },
+                            onBackOrder = { backOrder = it },
                             onCalibrate = { frontPassStarted = false; wizardStep = 0; guideStep = 0; wizardOpen = true }
                         )
                         }
@@ -486,10 +527,19 @@ class MainActivity : ComponentActivity() {
             status = "This print preset is incomplete and could not be loaded."
             return
         }
-        pdfPagesPerSheet = values[0].toIntOrNull()?.coerceIn(1, 4) ?: 1
-        grayscalePdf = values[1].toBooleanStrictOrNull() ?: false
-        bookletMode = values[2].toBooleanStrictOrNull() ?: false
-        if (bookletMode) pdfPagesPerSheet = 1
+        val nextBookletMode = values[2].toBooleanStrictOrNull() ?: false
+        val nextPagesPerSheet = if (nextBookletMode) 1 else values[0].toIntOrNull()?.coerceIn(1, 4) ?: 1
+        val nextGrayscalePdf = values[1].toBooleanStrictOrNull() ?: false
+        if (pdfPagesPerSheet != nextPagesPerSheet ||
+            grayscalePdf != nextGrayscalePdf ||
+            bookletMode != nextBookletMode
+        ) {
+            // The reverse pass must use exactly the settings used for the front pass.
+            frontPassStarted = false
+        }
+        pdfPagesPerSheet = nextPagesPerSheet
+        grayscalePdf = nextGrayscalePdf
+        bookletMode = nextBookletMode
         photoPaper = values[3].takeIf { it in setOf("A4", "A5", "4×6") } ?: "A4"
         photoLandscape = values[4].toBooleanStrictOrNull() ?: false
         photosPerSheet = values[5].toIntOrNull()?.coerceIn(1, 4) ?: 1
