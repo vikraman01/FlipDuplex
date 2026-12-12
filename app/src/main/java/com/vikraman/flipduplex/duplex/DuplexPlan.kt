@@ -35,8 +35,7 @@ object DuplexPlan {
         pageCount: Int,
         side: PageSide,
         order: PageOrder,
-        selectedPages: Set<Int>
-        ,
+        selectedPages: Set<Int>,
         pagesPerSheet: Int = 1
     ): List<Int> {
         val selected = pages(pageCount, side, PageOrder.NORMAL).filter { it + 1 in selectedPages }
