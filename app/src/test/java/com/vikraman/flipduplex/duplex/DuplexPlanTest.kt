@@ -48,4 +48,14 @@ class DuplexPlanTest {
         val source = (0..7).toList()
         assertEquals(listOf(3, 4, 1, 6), DuplexPlan.bookletImposition(source, PageSide.BACK, PageOrder.REVERSE))
     }
+
+    @Test fun reverseBackOrderReversesWholeTwoUpSheets() {
+        val selected = (1..8).toSet()
+        assertEquals(listOf(5, 7, 1, 3), DuplexPlan.pagesForSelection(8, PageSide.BACK, PageOrder.REVERSE, selected, 2))
+    }
+
+    @Test fun reverseBackOrderKeepsFourUpSheetSlotsTogether() {
+        val selected = (1..8).toSet()
+        assertEquals(listOf(1, 3, 5, 7), DuplexPlan.pagesForSelection(8, PageSide.BACK, PageOrder.REVERSE, selected, 4))
+    }
 }
