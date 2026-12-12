@@ -78,8 +78,12 @@ class ImagePrintAdapter(
             val margin = (marginMils * 72f / 1000f).toInt()
             val columns = if (slotsPerSheet == 1) 1 else 2
             val rows = if (slotsPerSheet <= 2) 1 else 2
-            val cellWidth = ((width - margin * 2) / columns).coerceAtLeast(1)
-            val cellHeight = ((height - margin * 2) / rows).coerceAtLeast(1)
+            val contentWidth = (width - margin * 2).coerceAtLeast(1)
+            val contentHeight = (height - margin * 2).coerceAtLeast(1)
+            val gapX = if (columns > 1) margin else 0
+            val gapY = if (rows > 1) margin else 0
+            val cellWidth = ((contentWidth - gapX * (columns - 1)) / columns).coerceAtLeast(1)
+            val cellHeight = ((contentHeight - gapY * (rows - 1)) / rows).coerceAtLeast(1)
             requested.forEach { pageIndex ->
                 if (cancellationSignal.isCanceled) {
                     callback.onWriteCancelled()
@@ -89,17 +93,19 @@ class ImagePrintAdapter(
                 page.canvas.drawColor(android.graphics.Color.WHITE)
                 val start = pageIndex * slotsPerSheet
                 for (slot in 0 until slotsPerSheet) {
+                    if (cancellationSignal.isCanceled) {
+                        callback.onWriteCancelled()
+                        return
+                    }
                     val imageIndex = start + slot
                     if (imageIndex >= imageUris.size) break
                     val bitmap = decodeSampled(imageUris[imageIndex])
                     try {
                         val col = if (slotsPerSheet == 1) 0 else slot % columns
                         val row = if (slotsPerSheet == 1) 0 else slot / columns
-                        val left = margin + col * cellWidth
-                        val top = margin + row * cellHeight
-                        val availableWidth = (cellWidth - margin / 2f).coerceAtLeast(1f)
-                        val availableHeight = (cellHeight - margin / 2f).coerceAtLeast(1f)
-                        val scale = minOf(availableWidth / bitmap.width, availableHeight / bitmap.height)
+                        val left = margin + col * (cellWidth + gapX)
+                        val top = margin + row * (cellHeight + gapY)
+                        val scale = minOf(cellWidth.toFloat() / bitmap.width, cellHeight.toFloat() / bitmap.height)
                         val drawWidth = (bitmap.width * scale).toInt().coerceAtLeast(1)
                         val drawHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
                         val x = left + (cellWidth - drawWidth) / 2
