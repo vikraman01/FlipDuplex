@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.lifecycle.lifecycleScope
 import com.vikraman.flipduplex.documents.PdfDocumentTools
+import com.vikraman.flipduplex.documents.PdfPageSelection
 import java.io.OutputStream
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -115,7 +116,7 @@ class MainActivity : ComponentActivity() {
             val operation = pendingPdfOperation
             val sources = pendingMergeUris.toList()
             val source = selectedPdf
-            val pages = parsePageRange(pageOrderInput, pageCount)?.sorted()
+            val pages = PdfPageSelection.parseSequence(pageOrderInput, pageCount)
             lifecycleScope.launch {
                 status = "Preparing PDF…"
                 val result = withContext(Dispatchers.IO) {
@@ -141,7 +142,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 status = result.fold(
-                    { if (operation == "merge") "Merged ${sources.size} PDFs and saved the new document." else "Created PDF with ${pages?.size ?: 0} selected page(s)." },
+                    {
+                        when (operation) {
+                            "merge" -> "Merged ${sources.size} PDFs and saved the new document."
+                            "visual" -> "Saved the visually reordered PDF."
+                            "edit" -> "Saved the edited PDF with rotations and removed pages applied."
+                            else -> "Created PDF with ${pages?.size ?: 0} page(s), preserving the entered order."
+                        }
+                    },
                     { "PDF operation failed: ${it.message ?: "Unknown error"}" }
                 )
             }
