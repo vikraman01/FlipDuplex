@@ -14,6 +14,7 @@ import android.print.PageRange
 import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
+import com.vikraman.flipduplex.duplex.DuplexPlan
 import java.io.FileOutputStream
 
 /** Builds a temporary PDF containing only the pages assigned to one manual-duplex pass. */
@@ -67,8 +68,12 @@ class PdfPassPrintAdapter(
                     require(firstSourcePage in 0 until renderer.pageCount) { "No valid source page is available for this print pass." }
                     val first = renderer.openPage(firstSourcePage)
                     val pageWidth = first.width.coerceAtLeast(1)
-                    val sheetHeight = first.height.coerceAtLeast(1)
-                    val sheetWidth = if (booklet) pageWidth * 2 else pageWidth
+                    val pageHeight = first.height.coerceAtLeast(1)
+                    val (sheetWidth, sheetHeight) = if (booklet) {
+                        DuplexPlan.bookletSheetDimensions(pageWidth, pageHeight)
+                    } else {
+                        pageWidth to pageHeight
+                    }
                     first.close()
                     val columns = if (slotsPerSheet == 1) 1 else 2
                     val rows = if (slotsPerSheet <= 2) 1 else 2
