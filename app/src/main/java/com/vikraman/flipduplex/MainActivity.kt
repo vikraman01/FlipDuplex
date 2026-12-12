@@ -251,11 +251,11 @@ class MainActivity : ComponentActivity() {
                             }
                             "network" -> NetworkPrinterScreen(onBack = { currentPage = "settings" })
                             "about" -> SimpleFlipPage("About", onBack = { currentPage = "home" }) {
-                                Text("FlipPrint", style = MaterialTheme.typography.headlineSmall)
+                                Text("FlipDuplex", style = MaterialTheme.typography.headlineSmall)
                                 Text("Print on both sides using a simple manual-duplex workflow.")
                                 HorizontalDivider()
                                 Text("Files stay on this phone. No account, no ads.")
-                                Text("Printing is handled by Android's print service. FlipPrint guides paper handling; it does not control the printer directly.", style = MaterialTheme.typography.bodySmall)
+                                Text("Printing is handled by Android's print service. FlipDuplex guides paper handling; it does not control the printer directly.", style = MaterialTheme.typography.bodySmall)
                             }
                             else -> FlipDuplexScreen(
                             onHome = { currentPage = "home" },
@@ -462,6 +462,8 @@ class MainActivity : ComponentActivity() {
             .putString("input", inputChoice.name)
             .putString("output", outputChoice.name)
             .putString("backOrientation", backOrientation.name)
+            .putBoolean("profileCalibrated:$cleanName", calibrated)
+            .putBoolean("calibrated", calibrated)
             .apply()
         if (!savedProfiles.contains(cleanName)) savedProfiles.add(cleanName)
         profileName = cleanName
@@ -477,6 +479,7 @@ class MainActivity : ComponentActivity() {
         backOrientation = runCatching { BackOrientation.valueOf(values[3]) }.getOrDefault(BackOrientation.RIGHT_WAY_UP)
         backOrder = runCatching { PageOrder.valueOf(values[4]) }.getOrDefault(PageOrder.REVERSE)
         profileName = name
+        calibrated = prefs.getBoolean("profileCalibrated:$name", prefs.getBoolean("calibrated", false))
         prefs.edit()
             .putString("activeProfile", name)
             .putString("backOrder", backOrder.name)
@@ -484,6 +487,7 @@ class MainActivity : ComponentActivity() {
             .putString("input", inputChoice.name)
             .putString("output", outputChoice.name)
             .putString("backOrientation", backOrientation.name)
+            .putBoolean("calibrated", calibrated)
             .apply()
         status = "Loaded printer profile: $name"
     }
@@ -498,8 +502,8 @@ class MainActivity : ComponentActivity() {
             .putString("output", outputChoice.name)
             .putString("backOrientation", backOrientation.name)
             .apply()
-        savePrinterProfile()
         calibrated = true
+        savePrinterProfile()
         wizardOpen = false
         status = "Printer setup saved. Run a small test print before an important document."
     }
@@ -1661,6 +1665,8 @@ private fun DuplexWorkflowScreen(
                     Text("Print the back sides", style = MaterialTheme.typography.headlineMedium)
                     Text("Check that the paper is reloaded correctly, then print.", color = muted)
                     DuplexIllustration("back")
+                    val backPages = DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet()).map { it + 1 }
+                    Text("Back pass: " + backPages.joinToString(), style = MaterialTheme.typography.bodySmall, color = muted)
                     Text("Back-page order", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
