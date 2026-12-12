@@ -108,6 +108,10 @@ class ImagePrintAdapter(
         }
         val document = PdfDocument()
         val written = mutableListOf<PageRange>()
+        val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            isFilterBitmap = true
+            isDither = true
+        }
         try {
             val width = (pageWidthMils * 72f / 1000f).toInt().coerceAtLeast(1)
             val height = (pageHeightMils * 72f / 1000f).toInt().coerceAtLeast(1)
@@ -148,10 +152,6 @@ class ImagePrintAdapter(
                             val drawHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
                             val x = left + (cellWidth - drawWidth) / 2
                             val y = top + (cellHeight - drawHeight) / 2
-                            val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                isFilterBitmap = true
-                                isDither = true
-                            }
                             page.canvas.drawBitmap(bitmap, null, Rect(x, y, x + drawWidth, y + drawHeight), photoPaint)
                         } finally {
                             bitmap.recycle()
