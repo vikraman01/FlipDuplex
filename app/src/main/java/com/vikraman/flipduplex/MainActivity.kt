@@ -273,20 +273,22 @@ class MainActivity : ComponentActivity() {
                             pdfPagesPerSheet = pdfPagesPerSheet,
                             grayscalePdf = grayscalePdf,
                             bookletMode = bookletMode,
-                            onBookletMode = { bookletMode = it; if (it) pdfPagesPerSheet = 1 },
-                            onGrayscalePdf = { grayscalePdf = it },
-                            onPdfPagesPerSheet = { pdfPagesPerSheet = it },
+                            onBookletMode = { if (bookletMode != it) frontPassStarted = false; bookletMode = it; if (it) pdfPagesPerSheet = 1 },
+                            onGrayscalePdf = { if (grayscalePdf != it) frontPassStarted = false; grayscalePdf = it },
+                            onPdfPagesPerSheet = { if (pdfPagesPerSheet != it) frontPassStarted = false; pdfPagesPerSheet = it },
                             pageThumbnails = pageThumbnails.toList(),
                             selectedPreviewPages = selectedPreviewPages.toSet(),
                             onTogglePreviewPage = { page ->
                                 if (selectedPreviewPages.contains(page)) selectedPreviewPages.remove(page) else selectedPreviewPages.add(page)
                                 pageRange = if (selectedPreviewPages.isEmpty()) "All pages" else selectedPreviewPages.sorted().joinToString(",")
+                                frontPassStarted = false
                             },
                             onClearPreviewSelection = {
                                 selectedPreviewPages.clear()
                                 pageRange = "All pages"
+                                frontPassStarted = false
                             },
-                            onPageRangeChange = { pageRange = it; selectedPreviewPages.clear() },
+                            onPageRangeChange = { pageRange = it; selectedPreviewPages.clear(); frontPassStarted = false },
                             visualPageOrder = visualPageOrder.toList(),
                             onMoveVisualPage = { page, delta ->
                                 val index = visualPageOrder.indexOf(page)
@@ -333,6 +335,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 pageRange = if (preset == "all") "All pages" else pages.joinToString(",")
                                 selectedPreviewPages.clear()
+                                frontPassStarted = false
                                 selectedPreviewPages.addAll(pages.filter { it <= 20 })
                             },
                             status = status,
@@ -369,7 +372,7 @@ class MainActivity : ComponentActivity() {
                             onPrintSingle = { printSingleSided() },
                             onPrintFront = { printPass(PageSide.FRONT) },
                             onPrintBack = { printPass(PageSide.BACK) },
-                            onBackOrder = { backOrder = it },
+                            onBackOrder = { if (backOrder != it) frontPassStarted = false; backOrder = it },
                             onCalibrate = { wizardStep = 0; guideStep = 0; wizardOpen = true }
                         )
                         }
@@ -487,6 +490,7 @@ class MainActivity : ComponentActivity() {
         backOrientation = runCatching { BackOrientation.valueOf(values[3]) }.getOrDefault(BackOrientation.RIGHT_WAY_UP)
         backOrder = runCatching { PageOrder.valueOf(values[4]) }.getOrDefault(PageOrder.REVERSE)
         profileName = name
+        frontPassStarted = false
         calibrated = prefs.getBoolean("profileCalibrated:$name", prefs.getBoolean("calibrated", false))
         prefs.edit()
             .putString("activeProfile", name)
@@ -501,6 +505,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveCalibration() {
+        frontPassStarted = false
         backOrder = if (backTestNumber == 4) PageOrder.REVERSE else PageOrder.NORMAL
         prefs.edit()
             .putBoolean("calibrated", true)
@@ -1629,8 +1634,13 @@ private fun DuplexWorkflowScreen(
                     Text("Print one side of each sheet first. Wait for all sheets to come out.", color = muted)
                     DuplexIllustration("front")
                     DuplexNotice("Before printing", "Choose your printer. Keep Copies at 1 and Pages set to All in Android's print screen.")
-                    val frontPages = DuplexPlan.pages(pageCount, PageSide.FRONT, PageOrder.NORMAL).map { it + 1 }.filter { it in pages }
-                    Text("Front pass: " + frontPages.joinToString(), style = MaterialTheme.typography.bodySmall)
+                    val frontPages = if (bookletMode) {
+                        DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.FRONT)
+                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+                    } else {
+                        DuplexPlan.pages(pageCount, PageSide.FRONT, PageOrder.NORMAL).map { it + 1 }.filter { it in pages }.joinToString()
+                    }
+                    Text("Front pass: " + frontPages, style = MaterialTheme.typography.bodySmall)
                 }
                 2 -> {
                     Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
@@ -1660,8 +1670,13 @@ private fun DuplexWorkflowScreen(
                     Text("Print the back sides", style = MaterialTheme.typography.headlineMedium)
                     Text("Check that the paper is reloaded correctly, then print.", color = muted)
                     DuplexIllustration("back")
-                    val backPages = DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet()).map { it + 1 }
-                    Text("Back pass: " + backPages.joinToString(), style = MaterialTheme.typography.bodySmall, color = muted)
+                    val backPages = if (bookletMode) {
+                        DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.BACK, backOrder)
+                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+                    } else {
+                        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet()).joinToString { (it + 1).toString() }
+                    }
+                    Text("Back pass: " + backPages, style = MaterialTheme.typography.bodySmall, color = muted)
                     Text("Back-page order", style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
