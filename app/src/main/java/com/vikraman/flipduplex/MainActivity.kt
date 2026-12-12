@@ -574,7 +574,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val pages = if (bookletMode) {
-            DuplexPlan.bookletImposition(allowedPages.sorted().map { it - 1 }, side)
+            DuplexPlan.bookletImposition(allowedPages.sorted().map { it - 1 }, side, order)
         } else DuplexPlan.pagesForSelection(pageCount, side, order, allowedPages)
         if (pages.isEmpty()) {
             status = "There are no pages in this pass."
