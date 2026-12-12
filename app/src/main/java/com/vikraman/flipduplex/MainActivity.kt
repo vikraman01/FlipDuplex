@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
             pageRotations.clear()
             deletedPdfPages.clear()
             pageRange = "All pages"
-            if (previousSelection != "All pages" && frontPassSnapshot?.pageSelection != previousSelection) {
+            if (frontPassSnapshot != null && previousSelection != "All pages" && frontPassSnapshot.pageSelection != previousSelection) {
                 frontPassInvalidationReason = "The page selection was reset when a new PDF was opened."
             }
             status = "Opening PDF and preparing page previews…"
@@ -1347,7 +1347,7 @@ private fun FlipDuplexScreen(
             },
             title = { Text("Change $label?") },
             text = {
-                Text("The front-side print has already been submitted. Changing this setting will invalidate that pass, so you must print the front sides again before printing the backs.")
+                Text("The front-side print has already been submitted. Changing this setting will invalidate that pass, so you must print the front sides again before printing the backs. This does not cancel an existing Android print job; wait for it to finish or cancel it in Android's print screen before submitting another front pass.")
             },
             confirmButton = {
                 TextButton(onClick = {
