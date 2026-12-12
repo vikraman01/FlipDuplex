@@ -2,7 +2,6 @@ package com.vikraman.flipduplex.printing
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -77,32 +76,40 @@ class PdfPassPrintAdapter(
                         if (cancellationSignal.isCanceled) { callback.onWriteCancelled(); return }
                         val info = PdfDocument.PageInfo.Builder(sheetWidth, sheetHeight, outputIndex + 1).create()
                         val output = document.startPage(info)
-                        output.canvas.drawColor(android.graphics.Color.WHITE)
-                        for (slot in 0 until slotsPerSheet) {
-                            val sourceIndex = outputIndex * slotsPerSheet + slot
-                            if (sourceIndex >= sourcePages.size) break
-                            val sourcePage = sourcePages[sourceIndex]
-                            if (sourcePage < 0) continue
-                            renderer.openPage(sourcePage).use { page ->
-                                val w = page.width.coerceAtLeast(1)
-                                val h = page.height.coerceAtLeast(1)
-                                val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                                try {
-                                    bitmap.eraseColor(android.graphics.Color.WHITE)
-                                    val matrix = Matrix().apply { if (rotatePages180) postRotate(180f, w / 2f, h / 2f) }
-                                    page.render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-                                    val col = if (slotsPerSheet == 1) 0 else slot % columns
-                                    val row = if (slotsPerSheet <= 2) 0 else slot / columns
-                                    val scale = minOf(cellWidth.toFloat() / w, cellHeight.toFloat() / h)
-                                    val dw = (w * scale).toInt().coerceAtLeast(1)
-                                    val dh = (h * scale).toInt().coerceAtLeast(1)
-                                    val left = col * cellWidth + (cellWidth - dw) / 2
-                                    val top = row * cellHeight + (cellHeight - dh) / 2
-                                    output.canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), bitmapPaint)
-                                } finally {
-                                    bitmap.recycle()
+                        val canvas = output.canvas
+                        if (rotatePages180) {
+                            canvas.save()
+                            canvas.rotate(180f, sheetWidth / 2f, sheetHeight / 2f)
+                        }
+                        try {
+                            canvas.drawColor(android.graphics.Color.WHITE)
+                            for (slot in 0 until slotsPerSheet) {
+                                val sourceIndex = outputIndex * slotsPerSheet + slot
+                                if (sourceIndex >= sourcePages.size) break
+                                val sourcePage = sourcePages[sourceIndex]
+                                if (sourcePage < 0) continue
+                                renderer.openPage(sourcePage).use { page ->
+                                    val w = page.width.coerceAtLeast(1)
+                                    val h = page.height.coerceAtLeast(1)
+                                    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                                    try {
+                                        bitmap.eraseColor(android.graphics.Color.WHITE)
+                                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                                        val col = if (slotsPerSheet == 1) 0 else slot % columns
+                                        val row = if (slotsPerSheet <= 2) 0 else slot / columns
+                                        val scale = minOf(cellWidth.toFloat() / w, cellHeight.toFloat() / h)
+                                        val dw = (w * scale).toInt().coerceAtLeast(1)
+                                        val dh = (h * scale).toInt().coerceAtLeast(1)
+                                        val left = col * cellWidth + (cellWidth - dw) / 2
+                                        val top = row * cellHeight + (cellHeight - dh) / 2
+                                        canvas.drawBitmap(bitmap, null, android.graphics.Rect(left, top, left + dw, top + dh), bitmapPaint)
+                                    } finally {
+                                        bitmap.recycle()
+                                    }
                                 }
                             }
+                        } finally {
+                            if (rotatePages180) canvas.restore()
                         }
                         document.finishPage(output)
                         written.add(PageRange(outputIndex, outputIndex))
