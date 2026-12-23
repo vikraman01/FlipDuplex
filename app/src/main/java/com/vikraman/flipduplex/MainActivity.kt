@@ -40,6 +40,7 @@ import com.vikraman.flipduplex.documents.PdfDocumentTools
 import com.vikraman.flipduplex.documents.PdfPageSelection
 import java.io.OutputStream
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.vikraman.flipduplex.duplex.*
 import com.vikraman.flipduplex.printing.PdfPassPrintAdapter
