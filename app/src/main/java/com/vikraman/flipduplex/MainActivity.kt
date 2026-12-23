@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var pdfLoadGeneration = 0
     private var pageRange by mutableStateOf("All pages")
     private var pdfPagesPerSheet by mutableIntStateOf(1)
+    private var duplexCopies by mutableIntStateOf(1)
     private var grayscalePdf by mutableStateOf(false)
     private var bookletMode by mutableStateOf(false)
     private val pageThumbnails = mutableStateListOf<Pair<Int, Bitmap>>()
@@ -540,6 +541,7 @@ class MainActivity : ComponentActivity() {
         pageSelection = pageRange,
         pageCount = pageCount,
         pagesPerSheet = pdfPagesPerSheet,
+        copies = duplexCopies,
         grayscale = grayscalePdf,
         booklet = bookletMode,
         backOrientation = backOrientation,
@@ -837,12 +839,13 @@ class MainActivity : ComponentActivity() {
             status = "There are no pages in this pass."
             return false
         }
+        val passPages = List(duplexCopies.coerceIn(1, 20)) { pages }.flatten()
         val submittedJob = submitPrintJob(
-            "FlipDuplex - ${side.name.lowercase()} sides",
+            "FlipDuplex - ${side.name.lowercase()} sides (${duplexCopies} ${if (duplexCopies == 1) "copy" else "copies"})",
             PdfPassPrintAdapter(
                 this,
                 uri,
-                pages,
+                passPages,
                 rotatePages180 = side == PageSide.BACK && prefs.getString("backOrientation", "RIGHT_WAY_UP") == "UPSIDE_DOWN",
                 pagesPerSheet = pdfPagesPerSheet,
                 grayscale = grayscalePdf,
@@ -855,7 +858,7 @@ class MainActivity : ComponentActivity() {
             }
             return false
         }
-        addHistory("${pdfName ?: "PDF"} · ${side.name.lowercase()} sides")
+        addHistory("${pdfName ?: "PDF"} · ${side.name.lowercase()} sides · ${duplexCopies} ${if (duplexCopies == 1) "copy" else "copies"}")
         if (side == PageSide.FRONT) {
             frontPassJob = submittedJob
             frontPassSnapshot = currentDuplexPassSettings()
@@ -907,6 +910,8 @@ private fun FlipDuplexScreen(
     onCreatePagePdf: () -> Unit,
     status: String,
     backOrder: PageOrder,
+    copies: Int,
+    onCopiesChange: (Int) -> Unit,
     frontPassStarted: Boolean,
     frontPassInvalidationReason: String?,
     frontPassDifferences: List<String>,
@@ -1309,6 +1314,7 @@ private fun FlipDuplexScreen(
             paperInput = paperInput,
             outputSide = outputSide,
             backOrientation = backOrientation, backOrder = backOrder,
+            copies = copies, onCopiesChange = onCopiesChange,
             grayscale = grayscalePdf, pagesPerSheet = pdfPagesPerSheet, bookletMode = bookletMode,
             onGrayscaleChange = { value -> requestDuplexChange("grayscale setting") { onGrayscalePdf(value) } },
             onPagesPerSheetChange = { value -> requestDuplexChange("pages per sheet") { onPdfPagesPerSheet(value) } },
@@ -1859,6 +1865,8 @@ private fun DuplexWorkflowScreen(
     onPagesPerSheetChange: (Int) -> Unit,
     onBookletChange: (Boolean) -> Unit,
     backOrder: PageOrder,
+    copies: Int,
+    onCopiesChange: (Int) -> Unit,
     onBackOrder: (PageOrder) -> Unit,
     onPrintFront: () -> Boolean,
     onPrintBack: () -> Boolean,
@@ -1918,6 +1926,21 @@ private fun DuplexWorkflowScreen(
                             }
                             OutlinedTextField(value = pageRange, onValueChange = onPageRangeChange, label = { Text("Page range") }, placeholder = { Text("1-5, 8, 10-12") }, singleLine = true, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth())
                             Text(pages.size.toString() + " pages selected", color = muted, style = MaterialTheme.typography.bodySmall)
+                            HorizontalDivider()
+                            Text("Number of copies", style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Copies", style = MaterialTheme.typography.bodyMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    OutlinedButton(onClick = { onCopiesChange((copies - 1).coerceAtLeast(1)) }, enabled = copies > 1) { Text("−") }
+                                    Text(copies.toString(), style = MaterialTheme.typography.titleLarge)
+                                    OutlinedButton(onClick = { onCopiesChange((copies + 1).coerceAtMost(20)) }, enabled = copies < 20) { Text("+") }
+                                }
+                            }
+                            Text("Select 1–20 copies. FlipDuplex repeats the front and back page sequences equally. Keep Copies = 1 in Android's print dialog to avoid printing extra duplicates.", style = MaterialTheme.typography.bodySmall, color = muted)
                             if (pages.isNotEmpty() && !hasBothSides) {
                                 DuplexNotice("Odd/even selection", "Regular manual duplex needs at least one odd and one even page. Use single-sided printing for an odd-only or even-only selection.")
                             }
@@ -1999,7 +2022,7 @@ private fun DuplexWorkflowScreen(
                         FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
                         FilterChip(selected = backOrder == PageOrder.NORMAL, onClick = { onBackOrder(PageOrder.NORMAL) }, label = { Text("Normal") })
                     }
-                    DuplexNotice("Print settings", "Use the same printer, paper size and copies setting as the front pass.")
+                    DuplexNotice("Print settings", "The app is handling ${copies} ${if (copies == 1) "copy" else "copies"}. Keep Copies = 1 in Android’s print dialog for both passes.")
                     Text("Back-side rotation: " + if (backOrientation == BackOrientation.UPSIDE_DOWN) "180°" else "normal", style = MaterialTheme.typography.bodySmall, color = muted)
                 }
                 else -> {
@@ -2011,6 +2034,7 @@ private fun DuplexWorkflowScreen(
                             Text("Print summary", style = MaterialTheme.typography.titleMedium)
                             Text("Document pages: " + pages.size)
                             Text("Mode: Manual duplex")
+                            Text("Copies: $copies")
                         }
                     }
                     Button(onClick = { step = 0; guideStep = 0; paperReloaded = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
