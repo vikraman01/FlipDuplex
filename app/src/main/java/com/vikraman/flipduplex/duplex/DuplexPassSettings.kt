@@ -7,6 +7,7 @@ data class DuplexPassSettings(
     val pageSelection: String,
     val pageCount: Int,
     val pagesPerSheet: Int,
+    val copies: Int,
     val grayscale: Boolean,
     val booklet: Boolean,
     val backOrientation: BackOrientation,
@@ -20,6 +21,7 @@ data class DuplexPassSettings(
         if (pageSelection != current.pageSelection) add("Page selection: $pageSelection → ${current.pageSelection}")
         if (pageCount != current.pageCount) add("Page count: $pageCount → ${current.pageCount}")
         if (pagesPerSheet != current.pagesPerSheet) add("Pages per sheet: $pagesPerSheet → ${current.pagesPerSheet}")
+        if (copies != current.copies) add("Copies: $copies → ${current.copies}")
         if (booklet != current.booklet) add("Booklet mode: ${enabled(booklet)} → ${enabled(current.booklet)}")
         if (grayscale != current.grayscale) add("Grayscale: ${enabled(grayscale)} → ${enabled(current.grayscale)}")
         if (backOrientation != current.backOrientation) add("Back-side rotation: ${orientation(backOrientation)} → ${orientation(current.backOrientation)}")
