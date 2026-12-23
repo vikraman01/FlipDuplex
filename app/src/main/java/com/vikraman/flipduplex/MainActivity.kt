@@ -467,6 +467,8 @@ class MainActivity : ComponentActivity() {
                             },
                             status = status,
                             backOrder = backOrder,
+                            copies = duplexCopies,
+                            onCopiesChange = { duplexCopies = it.coerceIn(1, 20) },
                             frontPassStarted = frontPassStarted,
                             frontPassInvalidationReason = frontPassInvalidationReason,
                             frontPassDifferences = currentFrontPassDifferences(),
