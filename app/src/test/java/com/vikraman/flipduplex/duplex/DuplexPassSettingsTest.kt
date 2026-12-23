@@ -11,6 +11,7 @@ class DuplexPassSettingsTest {
         pageSelection = "All pages",
         pageCount = 20,
         pagesPerSheet = 1,
+        copies = 1,
         grayscale = false,
         booklet = false,
         backOrientation = BackOrientation.RIGHT_WAY_UP,
@@ -62,6 +63,12 @@ class DuplexPassSettingsTest {
             ),
             original.differencesFrom(current)
         )
+    }
+
+    @Test fun reportsCopyCountChanges() {
+        val original = baseline()
+        val current = original.copy(copies = 3)
+        assertEquals(listOf("Copies: 1 → 3"), original.differencesFrom(current))
     }
 
     @Test fun reportsBackRotationChanges() {
