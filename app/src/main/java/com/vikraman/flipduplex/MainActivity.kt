@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private var printPresetName by mutableStateOf("College notes")
     private var pageOrderInput by mutableStateOf("1-5")
     private var pendingPdfOperation by mutableStateOf("extract")
+    private var pendingExportPages: List<Int> = emptyList()
     private var pendingMergeUris: List<Uri> = emptyList()
     private val savedPrintPresets = mutableStateListOf<String>()
 
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
             val sources = pendingMergeUris.toList()
             val source = selectedPdf
             val pages = PdfPageSelection.parseSequence(pageOrderInput, pageCount)
+            val selectionPages = pendingExportPages.toList()
             lifecycleScope.launch {
                 status = "Preparing PDF…"
                 val result = withContext(Dispatchers.IO) {
@@ -143,6 +145,10 @@ class MainActivity : ComponentActivity() {
                                     val uri = source ?: error("Choose a PDF first.")
                                     PdfDocumentTools.editPages(this@MainActivity, uri, deletedPdfPages.toSet(), pageRotations.toMap(), output)
                                 }
+                                "selection-original" -> {
+                                    val uri = source ?: error("Choose a PDF first.")
+                                    PdfDocumentTools.extractOrReorder(this@MainActivity, uri, selectionPages, output)
+                                }
                                 else -> {
                                     val uri = source ?: error("Choose a PDF first.")
                                     PdfDocumentTools.extractOrReorder(this@MainActivity, uri, pages ?: error("Enter a valid page selection."), output)
@@ -157,6 +163,7 @@ class MainActivity : ComponentActivity() {
                             "merge" -> "Merged ${sources.size} PDFs and saved the new document."
                             "visual" -> "Saved the visually reordered PDF."
                             "edit" -> "Saved the edited PDF with rotations and removed pages applied."
+                            "selection-original" -> "Exported ${selectionPages.size} selected page(s) without 300-DPI rasterisation. Original text and vector content were preserved."
                             else -> "Created PDF with ${pages?.size ?: 0} page(s), preserving the entered order."
                         }
                     },
@@ -450,6 +457,16 @@ class MainActivity : ComponentActivity() {
                                 } else {
                                     pendingPdfOperation = "extract"
                                     createPdfOutput.launch("selected-pages.pdf")
+                                }
+                            },
+                            onExportCurrentSelection = {
+                                val selected = parsePageRange(pageRange, pageCount)
+                                if (selected == null || selected.isEmpty()) {
+                                    status = "Enter a valid page selection before exporting."
+                                } else {
+                                    pendingPdfOperation = "selection-original"
+                                    pendingExportPages = selected.sorted()
+                                    createPdfOutput.launch("selected-pages-original-quality.pdf")
                                 }
                             },
                             onPagePreset = { preset ->
@@ -911,6 +928,7 @@ private fun FlipDuplexScreen(
     onPageOrderInput: (String) -> Unit,
     onMergePdfs: () -> Unit,
     onCreatePagePdf: () -> Unit,
+    onExportCurrentSelection: () -> Unit,
     status: String,
     backOrder: PageOrder,
     copies: Int,
@@ -1268,6 +1286,15 @@ private fun FlipDuplexScreen(
         SectionHeading("PDF document tools", "Merge files or create a reordered/extracted copy")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Save the pages selected in the print range as a separate PDF without upscaling them to 300 DPI. Text and vector elements remain in their original form; scanned page images are not artificially enlarged.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(
+                    onClick = onExportCurrentSelection,
+                    enabled = pageCount > 0,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save current selection · original quality")
+                }
+                HorizontalDivider()
                 Text("Merge multiple PDFs without converting pages into images.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(onClick = onMergePdfs, modifier = Modifier.fillMaxWidth()) {
                     Text("Select PDFs to merge")
