@@ -1141,6 +1141,7 @@ private fun FlipDuplexScreen(
                 Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) { Text("Print selected photos") }
             }
         }
+        }
 
         if (pageThumbnails.isNotEmpty()) {
             }
