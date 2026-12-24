@@ -1373,8 +1373,6 @@ private fun FlipDuplexScreen(
         Text("Files remain on this device. Printing is handled by Android's print service.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
-}
-
 
 private data class BookletSheetPreview(
     val frontLeft: Int?,
