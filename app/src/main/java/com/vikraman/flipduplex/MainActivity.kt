@@ -460,12 +460,15 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onExportCurrentSelection = {
-                                val selected = parsePageRange(pageRange, pageCount)
+                                // This export uses the dedicated PDF tools field, not the print range.
+                                // Require an explicit range so a blank field can never export the whole textbook by accident.
+                                val selected = if (pageOrderInput.isBlank()) null
+                                    else PdfPageSelection.parseSequence(pageOrderInput, pageCount)
                                 if (selected == null || selected.isEmpty()) {
-                                    status = "Enter a valid page selection before exporting."
+                                    status = "Enter valid page number(s) in 'Page order / pages to extract' before exporting (for example, 428-438)."
                                 } else {
                                     pendingPdfOperation = "selection-original"
-                                    pendingExportPages = selected.sorted()
+                                    pendingExportPages = selected.toList()
                                     createPdfOutput.launch("selected-pages-original-quality.pdf")
                                 }
                             },
@@ -1286,32 +1289,31 @@ private fun FlipDuplexScreen(
         SectionHeading("PDF document tools", "Merge files or create a reordered/extracted copy")
         Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Save the pages selected in the print range as a separate PDF without upscaling them to 300 DPI. Text and vector elements remain in their original form; scanned page images are not artificially enlarged.", style = MaterialTheme.typography.bodyMedium)
+                Text("Export only the page numbers entered below. This preserves PDF text and vector graphics and does not apply the 300-DPI print upscaling.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = pageOrderInput,
+                    onValueChange = onPageOrderInput,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Page numbers to export / page order") },
+                    placeholder = { Text("Example: 428-438 or 3, 1, 2") },
+                    supportingText = { Text("Use page numbers from the PDF itself, comma-separated or as ranges. This field is used by both export buttons; blank input is not accepted for original-quality export.") },
+                    singleLine = true,
+                    enabled = pageCount > 0
+                )
                 OutlinedButton(
                     onClick = onExportCurrentSelection,
-                    enabled = pageCount > 0,
+                    enabled = pageCount > 0 && pageOrderInput.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Save current selection · original quality")
+                    Text("Export entered pages · original quality")
+                }
+                Button(onClick = onCreatePagePdf, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
+                    Text("Create reordered / extracted PDF")
                 }
                 HorizontalDivider()
                 Text("Merge multiple PDFs without converting pages into images.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton(onClick = onMergePdfs, modifier = Modifier.fillMaxWidth()) {
                     Text("Select PDFs to merge")
-                }
-                HorizontalDivider()
-                OutlinedTextField(
-                    value = pageOrderInput,
-                    onValueChange = onPageOrderInput,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Page order / pages to extract") },
-                    placeholder = { Text("Example: 3, 1, 2, 5-8") },
-                    supportingText = { Text("Use page numbers, comma-separated, or ranges. Reorder by changing their sequence. Repeated page numbers create repeated copies.") },
-                    singleLine = true,
-                    enabled = pageCount > 0
-                )
-                Button(onClick = onCreatePagePdf, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
-                    Text("Create reordered / extracted PDF")
                 }
             }
         }
