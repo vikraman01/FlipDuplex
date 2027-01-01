@@ -1194,6 +1194,8 @@ private fun FlipDuplexScreen(
         }
 
         if (selectedTool == "pdf") {
+            val oddPageRange = (1..pageCount).filter { it % 2 == 1 }.joinToString(",")
+            val evenPageRange = (1..pageCount).filter { it % 2 == 0 }.joinToString(",")
             SectionHeading("PDF tools", "Preview, organise, edit and export pages without changing the original file.")
 
             Card(
@@ -1372,8 +1374,8 @@ private fun FlipDuplexScreen(
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = pageRange.equals("All pages", ignoreCase = true), onClick = { requestDuplexChange("page selection") { onPagePreset("all") } }, enabled = pageCount > 0, label = { Text("All") })
-                        FilterChip(selected = pageRange.equals("Odd pages", ignoreCase = true), onClick = { requestDuplexChange("page selection") { onPagePreset("odd") } }, enabled = pageCount > 0, label = { Text("Odd") })
-                        FilterChip(selected = pageRange.equals("Even pages", ignoreCase = true), onClick = { requestDuplexChange("page selection") { onPagePreset("even") } }, enabled = pageCount > 0, label = { Text("Even") })
+                        FilterChip(selected = pageCount > 0 && pageRange == oddPageRange, onClick = { requestDuplexChange("page selection") { onPagePreset("odd") } }, enabled = pageCount > 0, label = { Text("Odd") })
+                        FilterChip(selected = pageCount > 0 && pageRange == evenPageRange, onClick = { requestDuplexChange("page selection") { onPagePreset("even") } }, enabled = pageCount > 0, label = { Text("Even") })
                     }
                 }
             }
