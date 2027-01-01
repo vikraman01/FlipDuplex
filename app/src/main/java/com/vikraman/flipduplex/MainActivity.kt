@@ -1989,10 +1989,29 @@ private fun DuplexWorkflowScreen(
     val hasBothSides = bookletMode || DuplexPlan.hasPagesOnBothSides(pages)
     val blue = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val stageNames = listOf("Options", "Fronts", "Reload", "Backs")
+    val frontPages = if (bookletMode) {
+        DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.FRONT)
+            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+    } else {
+        DuplexPlan.pagesForSelection(pageCount, PageSide.FRONT, PageOrder.NORMAL, pages.toSet(), pagesPerSheet)
+            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+    }
+    val backPages = if (bookletMode) {
+        DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.BACK, backOrder)
+            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+    } else {
+        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet(), pagesPerSheet)
+            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+    }
+
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Print on both sides", style = MaterialTheme.typography.headlineSmall)
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Manual duplex", style = MaterialTheme.typography.headlineSmall)
+                    Text("Print both sides with guided paper handling", style = MaterialTheme.typography.bodySmall, color = muted)
+                }
                 TextButton(onClick = {
                     if (frontPassStarted) onInvalidateFrontPass("The duplex workflow was reset.")
                     step = 0
@@ -2001,70 +2020,152 @@ private fun DuplexWorkflowScreen(
                     frontPrintConfirmed = false
                 }) { Text("Reset") }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("Options", "Fronts", "Turn paper", "Backs").forEachIndexed { index, label ->
-                    Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                        Surface(shape = androidx.compose.foundation.shape.CircleShape, color = if (step > index) blue else if (step == index) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(30.dp)) {
-                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) { Text(if (step > index) "✓" else (index + 1).toString(), style = MaterialTheme.typography.labelMedium) }
+
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        stageNames.forEachIndexed { index, label ->
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Surface(
+                                    shape = androidx.compose.foundation.shape.CircleShape,
+                                    color = if (step > index) blue else if (step == index) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(if (step > index) "✓" else (index + 1).toString(), style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = if (step == index) blue else muted, maxLines = 1)
+                            }
                         }
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = if (step == index) blue else muted)
                     }
+                    LinearProgressIndicator(progress = { step.coerceAtMost(4) / 4f }, modifier = Modifier.fillMaxWidth())
+                    Text("STEP " + (step.coerceAtMost(3) + 1) + " OF 4", style = MaterialTheme.typography.labelSmall, color = blue)
                 }
             }
-            LinearProgressIndicator(progress = { step.coerceAtMost(4) / 4f }, modifier = Modifier.fillMaxWidth())
+
             when (step) {
                 0 -> {
-                    Text("Choose your pages", style = MaterialTheme.typography.titleLarge)
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Prepare your job", style = MaterialTheme.typography.titleLarge)
+                        Text("Choose the pages and copies before starting the front pass.", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                                    Text("PDF", Modifier.padding(11.dp), style = MaterialTheme.typography.labelLarge)
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Page selection", style = MaterialTheme.typography.titleMedium)
+                                    Text(if (pageCount > 0) "$pageCount pages in document" else "No PDF selected", style = MaterialTheme.typography.bodySmall, color = muted)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = pageRange == "All pages", onClick = { onPagePreset("all") }, label = { Text("All pages") })
                                 FilterChip(selected = pageRange != "All pages", onClick = { onPageRangeChange("1-" + pageCount.coerceAtLeast(1)) }, label = { Text("Choose pages") })
                             }
-                            OutlinedTextField(value = pageRange, onValueChange = onPageRangeChange, label = { Text("Page range") }, placeholder = { Text("1-5, 8, 10-12") }, singleLine = true, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth())
+                            OutlinedTextField(
+                                value = pageRange,
+                                onValueChange = onPageRangeChange,
+                                label = { Text("Page range") },
+                                placeholder = { Text("1-5, 8, 10-12") },
+                                singleLine = true,
+                                enabled = pageCount > 0,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Text(pages.size.toString() + " pages selected", color = muted, style = MaterialTheme.typography.bodySmall)
-                            HorizontalDivider()
-                            Text("Number of copies", style = MaterialTheme.typography.titleMedium)
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Copies", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Copies", style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Number of copies", style = MaterialTheme.typography.bodyMedium)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     OutlinedButton(onClick = { onCopiesChange((copies - 1).coerceAtLeast(1)) }, enabled = copies > 1) { Text("−") }
                                     Text(copies.toString(), style = MaterialTheme.typography.titleLarge)
                                     OutlinedButton(onClick = { onCopiesChange((copies + 1).coerceAtMost(20)) }, enabled = copies < 20) { Text("+") }
                                 }
                             }
-                            Text("Select 1–20 copies. FlipDuplex repeats the front and back page sequences equally. Keep Copies = 1 in Android's print dialog to avoid printing extra duplicates.", style = MaterialTheme.typography.bodySmall, color = muted)
-                            if (pages.isNotEmpty() && !hasBothSides) {
-                                DuplexNotice("Odd/even selection", "Regular manual duplex needs at least one odd and one even page. Use single-sided printing for an odd-only or even-only selection.")
-                            }
-                            HorizontalDivider()
-                            Text("Print settings", style = MaterialTheme.typography.titleMedium)
-                            OutlinedButton(onClick = { showCustomize = true }, modifier = Modifier.fillMaxWidth()) { Text("⚙  Customize") }
+                            Text("Choose 1–20 copies. FlipDuplex repeats both passes equally. Set Copies = 1 in Android's print dialog.", style = MaterialTheme.typography.bodySmall, color = muted)
                         }
                     }
-                    OutlinedButton(onClick = onSingleSided, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) { Text("Print single-sided instead") }
-                }
-                1 -> {
-                    Text("Print the front sides", style = MaterialTheme.typography.headlineMedium)
-                    Text("Print one side of each sheet first. Wait for all sheets to come out.", color = muted)
-                    DuplexIllustration("front")
-                    DuplexNotice("Before printing", "Choose your printer. Keep Copies at 1 and Pages set to All in Android's print screen.")
-                    val frontPages = if (bookletMode) {
-                        DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.FRONT)
-                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
-                    } else {
-                        DuplexPlan.pagesForSelection(pageCount, PageSide.FRONT, PageOrder.NORMAL, pages.toSet(), pagesPerSheet)
-                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+
+                    if (pages.isNotEmpty() && !hasBothSides) {
+                        DuplexNotice("Odd/even selection", "Regular manual duplex needs at least one odd and one even page. Use single-sided printing for an odd-only or even-only selection.")
                     }
-                    Text("Front pass: " + frontPages, style = MaterialTheme.typography.bodySmall)
+
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(Modifier.fillMaxWidth().clickable { showCustomize = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("Print settings", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    (if (bookletMode) "Booklet" else "$pagesPerSheet page(s) per sheet") + " · " + if (grayscale) "Grayscale" else "Colour",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = muted
+                                )
+                            }
+                            Text("Customize  ›", color = blue, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    OutlinedButton(onClick = onSingleSided, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
+                        Text("Print single-sided instead")
+                    }
                 }
+
+                1 -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Print front sides", style = MaterialTheme.typography.titleLarge)
+                        Text("Print the first side of every sheet. Wait for the complete stack.", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                                    Text("FRONT", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), style = MaterialTheme.typography.labelLarge, color = blue)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Front pass", style = MaterialTheme.typography.titleMedium)
+                                    Text("$copies " + if (copies == 1) "copy" else "copies", style = MaterialTheme.typography.bodySmall, color = muted)
+                                }
+                            }
+                            DuplexIllustration("front")
+                            DuplexNotice("Before printing", "Choose your printer. Keep Copies at 1 and Pages set to All in Android's print screen.")
+                            Text("Pages in this pass", style = MaterialTheme.typography.titleSmall)
+                            Text(frontPages.ifBlank { "No pages" }, style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
+                    }
+                }
+
                 2 -> {
-                    Text("Turn the paper over", style = MaterialTheme.typography.headlineMedium)
-                    DuplexNotice("Check the stack", "Wait until all sheets have come out of the printer before reloading. The app checks that Android's print service reports the front job as completed before unlocking the back pass.")
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Turn and reload the paper", style = MaterialTheme.typography.titleLarge)
+                        Text("Follow all three steps before continuing to the back pass.", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
                     if (!frontPassStarted) {
                         DuplexNotice("Front pass unavailable", frontPassWarning)
                     } else if (frontPassInvalidationReason != null || frontPassDifferences.isNotEmpty()) {
@@ -2073,30 +2174,74 @@ private fun DuplexWorkflowScreen(
                     if (frontPassDifferences.isNotEmpty()) {
                         DuplexNotice("Settings have changed", "The front pages were printed with different settings. You can still continue, but check that the physical paper stack matches the back-side layout.\n\n" + frontPassDifferences.joinToString("\n") { "• $it" })
                     }
-                    DuplexIllustration(listOf("remove", "flip", "reload")[guideStep])
-                    Text(listOf("Take the complete stack from the printer. Keep the sheets in the same order.", "Turn the stack over as shown. Do not shuffle individual sheets.", "Reload the stack into the " + (if (paperInput == PaperInput.BACK) "rear" else "front") + " tray, with the correct edge first.")[guideStep], style = MaterialTheme.typography.titleMedium)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { guideStep = (guideStep - 1).coerceAtLeast(0) }, enabled = guideStep > 0) { Text("Previous") }
-                        Text((guideStep + 1).toString() + " of 3", color = muted)
-                        TextButton(onClick = { guideStep = (guideStep + 1).coerceAtMost(2) }, enabled = guideStep < 2) { Text("Next") }
+
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            DuplexIllustration(listOf("remove", "flip", "reload")[guideStep])
+                            Text(listOf("Remove the complete stack", "Turn the stack over", "Reload the paper")[guideStep], style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                listOf(
+                                    "Take all printed sheets from the output tray. Keep the sheets in the same order.",
+                                    "Turn the complete stack as shown. Do not shuffle individual sheets.",
+                                    "Reload the stack into the " + (if (paperInput == PaperInput.BACK) "rear" else "front") + " tray, with the correct edge first."
+                                )[guideStep],
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = muted
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { guideStep = (guideStep - 1).coerceAtLeast(0) }, enabled = guideStep > 0) { Text("Previous") }
+                                Text((guideStep + 1).toString() + " of 3", color = muted, style = MaterialTheme.typography.labelMedium)
+                                TextButton(onClick = { guideStep = (guideStep + 1).coerceAtMost(2) }, enabled = guideStep < 2) { Text("Next") }
+                            }
+                        }
                     }
-                    Text("Output: " + (if (paperExit == PaperExit.TOP) "Top tray" else "Front tray") + " · Printed side: " + (if (outputSide == OutputSide.PRINTED_SIDE_UP) "up" else "down"), style = MaterialTheme.typography.bodySmall, color = muted)
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = frontPrintConfirmed,
-                            onCheckedChange = { frontPrintConfirmed = it },
-                            enabled = frontPassStarted
-                        )
-                        Text("All front-side pages have finished printing")
+
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Printer paper path", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Output: " + (if (paperExit == PaperExit.TOP) "Top tray" else "Front tray") +
+                                    " · Printed side: " + (if (outputSide == OutputSide.PRINTED_SIDE_UP) "up" else "down") +
+                                    " · Reload into: " + (if (paperInput == PaperInput.BACK) "rear tray" else "front tray"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = muted
+                            )
+                        }
                     }
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(checked = paperReloaded, onCheckedChange = { paperReloaded = it })
-                        Text("I've put the paper back")
+
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Confirm before continuing", style = MaterialTheme.typography.titleMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = frontPrintConfirmed, onCheckedChange = { frontPrintConfirmed = it }, enabled = frontPassStarted)
+                                Text("All front-side pages have finished printing")
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(checked = paperReloaded, onCheckedChange = { paperReloaded = it })
+                                Text("I have reloaded the complete paper stack")
+                            }
+                            Text("Both confirmations are required before the back pass is unlocked.", style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
                     }
                 }
+
                 3 -> {
-                    Text("Print the back sides", style = MaterialTheme.typography.headlineMedium)
-                    Text("Check that the paper is reloaded correctly, then print.", color = muted)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Print back sides", style = MaterialTheme.typography.titleLarge)
+                        Text("Check the paper stack and back-side order before printing.", style = MaterialTheme.typography.bodySmall, color = muted)
+                    }
                     if (!frontPassStarted) {
                         DuplexNotice("Front pass unavailable", frontPassWarning)
                     } else if (frontPassInvalidationReason != null || frontPassDifferences.isNotEmpty()) {
@@ -2105,42 +2250,75 @@ private fun DuplexWorkflowScreen(
                     if (frontPassDifferences.isNotEmpty()) {
                         DuplexNotice("Settings have changed", "The back pass will use the current settings, which differ from the front pass. You may continue after reviewing these changes.\n\n" + frontPassDifferences.joinToString("\n") { "• $it" })
                     }
-                    DuplexIllustration("back")
-                    val backPages = if (bookletMode) {
-                        DuplexPlan.bookletImposition(pages.sorted().map { it - 1 }, PageSide.BACK, backOrder)
-                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
-                    } else {
-                        DuplexPlan.pagesForSelection(pageCount, PageSide.BACK, backOrder, pages.toSet(), pagesPerSheet)
-                            .joinToString { if (it < 0) "Blank" else (it + 1).toString() }
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                                    Text("BACK", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), style = MaterialTheme.typography.labelLarge)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text("Back pass", style = MaterialTheme.typography.titleMedium)
+                                    Text("$copies " + if (copies == 1) "copy" else "copies", style = MaterialTheme.typography.bodySmall, color = muted)
+                                }
+                            }
+                            DuplexIllustration("back")
+                            Text("Pages in this pass", style = MaterialTheme.typography.titleSmall)
+                            Text(backPages.ifBlank { "No pages" }, style = MaterialTheme.typography.bodySmall, color = muted)
+                            HorizontalDivider()
+                            Text("Back-page order", style = MaterialTheme.typography.titleSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
+                                FilterChip(selected = backOrder == PageOrder.NORMAL, onClick = { onBackOrder(PageOrder.NORMAL) }, label = { Text("Normal") })
+                            }
+                            Text(
+                                "Rotation: " + if (backOrientation == BackOrientation.UPSIDE_DOWN) "180°" else "Normal",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = muted
+                            )
+                            DuplexNotice("Print settings", "FlipDuplex handles $copies " + if (copies == 1) "copy" else "copies" + ". Keep Copies = 1 in Android's print dialog.")
+                        }
                     }
-                    Text("Back pass: " + backPages, style = MaterialTheme.typography.bodySmall, color = muted)
-                    Text("Back-page order", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = backOrder == PageOrder.REVERSE, onClick = { onBackOrder(PageOrder.REVERSE) }, label = { Text("Reverse") })
-                        FilterChip(selected = backOrder == PageOrder.NORMAL, onClick = { onBackOrder(PageOrder.NORMAL) }, label = { Text("Normal") })
-                    }
-                    DuplexNotice("Print settings", "The app is handling ${copies} ${if (copies == 1) "copy" else "copies"}. Keep Copies = 1 in Android’s print dialog for both passes.")
-                    Text("Back-side rotation: " + if (backOrientation == BackOrientation.UPSIDE_DOWN) "180°" else "normal", style = MaterialTheme.typography.bodySmall, color = muted)
                 }
+
                 else -> {
-                    Text("All done!", style = MaterialTheme.typography.headlineLarge)
-                    DuplexIllustration("done")
-                    Text("Check that all sheets have come out of the printer.", color = muted)
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Duplex job complete", style = MaterialTheme.typography.headlineSmall)
+                        DuplexIllustration("done")
+                        Text("Check that all sheets have come out of the printer.", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    }
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Print summary", style = MaterialTheme.typography.titleMedium)
                             Text("Document pages: " + pages.size)
                             Text("Mode: Manual duplex")
                             Text("Copies: $copies")
+                            Text("Layout: " + if (bookletMode) "Booklet" else "$pagesPerSheet page(s) per sheet")
                         }
                     }
-                    Button(onClick = { step = 0; guideStep = 0; paperReloaded = false }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                    Button(onClick = { step = 0; guideStep = 0; paperReloaded = false; frontPrintConfirmed = false }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Start another job")
+                    }
                 }
             }
         }
+
         if (step < 4) {
-            Surface(shadowElevation = 8.dp) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 4.dp,
+                shape = MaterialTheme.shapes.large
+            ) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = { when (step) {
                             0 -> step = 1
@@ -2159,7 +2337,12 @@ private fun DuplexWorkflowScreen(
                             else -> frontPassStarted && frontPrintConfirmed && paperReloaded
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(when (step) { 0 -> "Next"; 1 -> "Print front sides"; 2 -> "Continue"; else -> "Print back sides" }) }
+                    ) {
+                        Text(when (step) { 0 -> "Review print options"; 1 -> "Print front sides"; 2 -> "Continue to back pass"; else -> "Print back sides" })
+                    }
+                    if (step == 2 && (!frontPassStarted || !frontPrintConfirmed || !paperReloaded)) {
+                        Text("Confirm front printing and paper reload to continue.", style = MaterialTheme.typography.labelSmall, color = muted)
+                    }
                 }
             }
         }
