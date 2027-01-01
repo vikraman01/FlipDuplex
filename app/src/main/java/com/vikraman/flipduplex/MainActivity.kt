@@ -2280,7 +2280,7 @@ private fun DuplexWorkflowScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = muted
                             )
-                            DuplexNotice("Print settings", "FlipDuplex handles $copies " + if (copies == 1) "copy" else "copies" + ". Keep Copies = 1 in Android's print dialog.")
+                            DuplexNotice("Print settings", "FlipDuplex handles $copies " + (if (copies == 1) "copy" else "copies") + ". Keep Copies = 1 in Android's print dialog.")
                         }
                     }
                 }
