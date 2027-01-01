@@ -1006,28 +1006,32 @@ private fun FlipDuplexScreen(
 
         Card(
             Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = navy),
-            shape = MaterialTheme.shapes.extraLarge
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("YOUR PRINTER", style = MaterialTheme.typography.labelLarge, color = androidx.compose.ui.graphics.Color(0xFFB9CBE2))
-                    Surface(
-                        color = if (calibrated) androidx.compose.ui.graphics.Color(0xFF245D50) else androidx.compose.ui.graphics.Color(0xFF72552C),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(if (calibrated) " READY " else " SETUP NEEDED ", Modifier.padding(6.dp), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.White)
-                    }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = if (calibrated) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer
+                ) {
+                    Text(if (calibrated) "✓" else "!", Modifier.padding(horizontal = 12.dp, vertical = 9.dp), style = MaterialTheme.typography.titleLarge)
                 }
-                Text(profileName, style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White)
-                Text(
-                    if (calibrated) "Back side order: ${backOrder.name.lowercase()} · Calibration saved"
-                    else "Complete a quick calibration to learn how your printer handles paper.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = androidx.compose.ui.graphics.Color(0xFFD5E0EE)
-                )
-                Button(onClick = { requestDuplexChange("printer calibration") { onCalibrate() } }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (calibrated) "Review printer setup" else "Set up your printer")
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(profileName, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (calibrated) "Printer setup saved · " + backOrder.name.lowercase() + " back order"
+                        else "Printer setup needs calibration",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TextButton(onClick = { requestDuplexChange("printer calibration") { onCalibrate() } }) {
+                    Text(if (calibrated) "Review" else "Set up")
                 }
             }
         }
@@ -1089,251 +1093,329 @@ private fun FlipDuplexScreen(
 
         }
         if (selectedTool == "print") {
-        SectionHeading("Choose what to print", "Select a document or a set of photos")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+            SectionHeading("Print", "Choose a document or photos, then select a print mode.")
+
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                            Text("PDF", Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Document", style = MaterialTheme.typography.titleMedium)
+                            Text(pdfName ?: "No PDF selected", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                            if (pageCount > 0) Text("$pageCount pages", style = MaterialTheme.typography.labelMedium, color = blue)
+                        }
+                    }
+                    Button(
+                        onClick = { requestDuplexChange("selected PDF", invalidateBeforeApply = false) { onChoose() } },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
+                    Text(
+                        if (pageCount == 0) "Choose a PDF to enable page selection, PDF editing and printing."
+                        else "Ready for single-sided or guided duplex printing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+                            Text("IMG", Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Photo printing", style = MaterialTheme.typography.titleMedium)
+                            Text(imageName ?: "No photos selected", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    OutlinedButton(onClick = onChooseImage, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (imageName == null) "Choose photos" else "Change photos")
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Text("Photo layout", style = MaterialTheme.typography.titleSmall)
+                    Text("Paper size", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("A4", "A5", "4×6").forEach { size ->
+                            FilterChip(selected = photoPaper == size, onClick = { onPhotoPaper(size) }, label = { Text(size) })
+                        }
+                    }
+                    Text("Orientation", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !photoLandscape, onClick = { onPhotoLandscape(false) }, label = { Text("Portrait") })
+                        FilterChip(selected = photoLandscape, onClick = { onPhotoLandscape(true) }, label = { Text("Landscape") })
+                    }
+                    Text("Photos per sheet", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 2, 4).forEach { count ->
+                            FilterChip(selected = photosPerSheet == count, onClick = { onPhotosPerSheet(count) }, label = { Text("$count") })
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Margins", style = MaterialTheme.typography.bodyMedium)
+                        Text("$photoMargin mm", style = MaterialTheme.typography.labelLarge, color = blue)
+                    }
+                    Slider(value = photoMargin.toFloat(), onValueChange = { onPhotoMargin(it.toInt()) }, valueRange = 0f..15f, steps = 14)
+                    Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) {
+                        Text("Print selected photos")
+                    }
+                }
+            }
+
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Single-sided PDF printing", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Print the selected PDF pages on one side only. For front-and-back printing, use the Duplex tab.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(onClick = onPrintSingle, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
+                        Text("Print PDF · single-sided")
+                    }
+                }
+            }
+        }
+
+        if (selectedTool == "pdf") {
+            val oddPageRange = (1..pageCount).filter { it % 2 == 1 }.joinToString(",")
+            val evenPageRange = (1..pageCount).filter { it % 2 == 0 }.joinToString(",")
+            SectionHeading("PDF tools", "Preview, organise, edit and export pages without changing the original file.")
+
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
                         Text("PDF", Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Document printing", style = MaterialTheme.typography.titleMedium)
-                        Text(pdfName ?: "Choose a PDF file", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (pageCount > 0) Text("$pageCount pages", style = MaterialTheme.typography.labelMedium, color = blue)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(pdfName ?: "No PDF selected", style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                        Text(
+                            if (pageCount > 0) "$pageCount pages · ready for PDF tools" else "Choose a PDF to enable these tools",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                    if (pageCount == 0) TextButton(onClick = onChoose) { Text("Choose") }
                 }
-                Button(onClick = { requestDuplexChange("selected PDF", invalidateBeforeApply = false) { onChoose() } }, modifier = Modifier.fillMaxWidth()) { Text(if (pdfName == null) "Choose PDF" else "Change PDF") }
-                HorizontalDivider()
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium) {
-                        Text("IMG", Modifier.padding(12.dp), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Photo printing", style = MaterialTheme.typography.titleMedium)
-                        Text(imageName ?: "Select multiple images", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                OutlinedButton(onClick = onChooseImage, modifier = Modifier.fillMaxWidth()) { Text("Choose photos") }
-                Text("PAPER SIZE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("A4", "A5", "4×6").forEach { size ->
-                        FilterChip(selected = photoPaper == size, onClick = { onPhotoPaper(size) }, label = { Text(size) })
-                    }
-                }
-                Text("ORIENTATION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !photoLandscape, onClick = { onPhotoLandscape(false) }, label = { Text("Portrait") })
-                    FilterChip(selected = photoLandscape, onClick = { onPhotoLandscape(true) }, label = { Text("Landscape") })
-                }
-                Text("PHOTOS PER SHEET", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 2, 4).forEach { count ->
-                        FilterChip(selected = photosPerSheet == count, onClick = { onPhotosPerSheet(count) }, label = { Text("$count") })
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Margins", style = MaterialTheme.typography.bodyMedium)
-                    Text("$photoMargin mm", style = MaterialTheme.typography.labelLarge, color = blue)
-                }
-                Slider(value = photoMargin.toFloat(), onValueChange = { onPhotoMargin(it.toInt()) }, valueRange = 0f..15f, steps = 14)
-                Button(onClick = onPrintImage, enabled = imageName != null, modifier = Modifier.fillMaxWidth()) { Text("Print selected photos") }
             }
-        }
-        }
 
-        if (pageThumbnails.isNotEmpty()) {
+            SectionHeading("Page preview", "Select pages and adjust their order visually.")
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pageThumbnails.isEmpty()) {
+                        Text("Page previews will appear here after you choose a PDF. The first 20 pages are previewed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(visualPageOrder.mapNotNull { number -> pageThumbnails.firstOrNull { it.first == number } }, key = { it.first }) { item ->
+                                val selected = selectedPreviewPages.isEmpty() || selectedPreviewPages.contains(item.first)
+                                Card(
+                                    modifier = Modifier.width(104.dp).clickable { requestDuplexChange("page selection") { onTogglePreviewPage(item.first) } },
+                                    colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
+                                    border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                                ) {
+                                    Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = item.second.asImageBitmap(),
+                                            contentDescription = "PDF page " + item.first,
+                                            modifier = Modifier.fillMaxWidth().height(132.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                        Text("Position " + (visualPageOrder.indexOf(item.first) + 1) + " · Page " + item.first, style = MaterialTheme.typography.labelMedium)
+                                        Text(if (selected) "Included" else "Excluded", style = MaterialTheme.typography.labelSmall)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            TextButton(onClick = { onMoveVisualPage(item.first, -1) }, enabled = visualPageOrder.indexOf(item.first) > 0) { Text("←") }
+                                            TextButton(onClick = { onMoveVisualPage(item.first, 1) }, enabled = visualPageOrder.indexOf(item.first) in 0 until visualPageOrder.lastIndex) { Text("→") }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (pageCount > pageThumbnails.size) {
+                            Text("Showing the first " + pageThumbnails.size + " of " + pageCount + " pages. Use page numbers below for later pages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = { requestDuplexChange("page selection") { onClearPreviewSelection() } }, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear selection") }
+                            TextButton(onClick = onSaveVisualOrder, enabled = pageCount > 1) { Text("Save page order") }
+                        }
+                    }
+                }
             }
-        if (selectedTool == "pdf") {
-        SectionHeading("Page preview", "Tap thumbnails to include or exclude pages")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(visualPageOrder.mapNotNull { number -> pageThumbnails.firstOrNull { it.first == number } }, key = { it.first }) { item ->
-                    val selected = selectedPreviewPages.isEmpty() || selectedPreviewPages.contains(item.first)
-                    Card(
-                        modifier = Modifier.width(104.dp).clickable { requestDuplexChange("page selection") { onTogglePreviewPage(item.first) } },
-                        colors = CardDefaults.cardColors(containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant),
-                        border = if (selected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+
+            SectionHeading("Edit pages", "Rotate pages or remove unwanted pages. The source PDF remains unchanged.")
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pageThumbnails.isEmpty()) {
+                        Text("Choose a PDF to view page-level edit controls.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        pageThumbnails.forEach { item ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Page " + item.first, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                Text((pageRotations[item.first] ?: 0).toString() + "°")
+                                TextButton(onClick = { onRotatePdfPage(item.first) }) { Text("Rotate") }
+                                TextButton(onClick = { onToggleDeletedPdfPage(item.first) }) { Text(if (deletedPdfPages.contains(item.first)) "Restore" else "Remove") }
+                            }
+                            if (item.first != pageThumbnails.lastOrNull()?.first) HorizontalDivider()
+                        }
+                        if (pageCount > pageThumbnails.size) Text("Individual controls are available for the first " + pageThumbnails.size + " pages; later pages remain unchanged.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(deletedPdfPages.size.toString() + " page(s) marked for removal", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = onSaveEditedPdf, enabled = pageCount > 0 && deletedPdfPages.size < pageCount, modifier = Modifier.fillMaxWidth()) {
+                        Text("Save edited PDF")
+                    }
+                }
+            }
+
+            SectionHeading("Page layout and print preparation", "Choose how PDF pages are arranged when printing.")
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Pages per sheet", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1, 2, 4).forEach { count ->
+                            FilterChip(selected = pdfPagesPerSheet == count, onClick = { requestDuplexChange("pages per sheet") { onPdfPagesPerSheet(count) } }, enabled = !bookletMode, label = { Text(if (count == 1) "1 page" else "$count pages") })
+                        }
+                    }
+                    Text(
+                        if (bookletMode) "Booklet mode places two portrait pages side by side on landscape sheets."
+                        else when (pdfPagesPerSheet) { 1 -> "One PDF page per sheet."; 2 -> "Two pages side by side on each sheet."; else -> "Four pages in a 2 × 2 grid on each sheet." },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!bookletMode && pdfPagesPerSheet > 1) Text("Pages are reduced to fit. Check the print preview before printing small text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text("Booklet layout") },
+                        supportingContent = { Text("Automatically reorder pages for folding; blank pages are added when needed.") },
+                        trailingContent = { Switch(checked = bookletMode, onCheckedChange = { value -> requestDuplexChange("booklet mode") { onBookletMode(value) } }) }
+                    )
+                    if (bookletMode) {
+                        if (pageCount <= 0) {
+                            Text("Choose a PDF to preview the booklet layout.", style = MaterialTheme.typography.bodySmall)
+                        } else if (bookletSheets.isEmpty()) {
+                            Text("Enter a valid page range to see the booklet preview.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text(bookletSheets.size.toString() + " landscape sheet(s) · " + (bookletSheets.size * 2) + " sides", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            bookletSheets.forEachIndexed { index, sheet ->
+                                Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Sheet " + (index + 1), style = MaterialTheme.typography.titleSmall)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            BookletPreviewSide("FRONT", sheet.frontLeft, sheet.frontRight, Modifier.weight(1f))
+                                            BookletPreviewSide("BACK", sheet.backLeft, sheet.backRight, Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text("Grayscale printing") },
+                        supportingContent = { Text("Prepare a black-and-white print pass. Actual ink savings depend on printer settings.") },
+                        trailingContent = { Switch(checked = grayscalePdf, onCheckedChange = { value -> requestDuplexChange("grayscale setting") { onGrayscalePdf(value) } }) }
+                    )
+                }
+            }
+
+            SectionHeading("Page selection", "Choose which pages are used for printing.")
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = pageRange,
+                        onValueChange = { value -> requestDuplexChange("page selection") { onPageRangeChange(value) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Pages to print") },
+                        placeholder = { Text("All pages or 1-5, 8, 10-12") },
+                        supportingText = { Text("Use commas for separate pages and hyphens for ranges.") },
+                        singleLine = true,
+                        enabled = pageCount > 0
+                    )
+                    Text(
+                        if (pageCount > 0) "Document contains $pageCount pages."
+                        else "Choose a PDF to enable page selection.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = pageRange.equals("All pages", ignoreCase = true), onClick = { requestDuplexChange("page selection") { onPagePreset("all") } }, enabled = pageCount > 0, label = { Text("All") })
+                        FilterChip(selected = pageCount > 0 && pageRange == oddPageRange, onClick = { requestDuplexChange("page selection") { onPagePreset("odd") } }, enabled = pageCount > 0, label = { Text("Odd") })
+                        FilterChip(selected = pageCount > 0 && pageRange == evenPageRange, onClick = { requestDuplexChange("page selection") { onPagePreset("even") } }, enabled = pageCount > 0, label = { Text("Even") })
+                    }
+                }
+            }
+
+            SectionHeading("Create and export PDFs", "Extract, reorder or merge pages without rasterising the original text and vectors.")
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedTextField(
+                        value = pageOrderInput,
+                        onValueChange = onPageOrderInput,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Pages to export / order") },
+                        placeholder = { Text("Example: 428-438 or 3, 1, 2") },
+                        supportingText = { Text("Use page numbers from the PDF, comma-separated or as ranges. Order matters for reordered exports.") },
+                        singleLine = true,
+                        enabled = pageCount > 0
+                    )
+                    OutlinedButton(
+                        onClick = onExportCurrentSelection,
+                        enabled = pageCount > 0 && pageOrderInput.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(6.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                            androidx.compose.foundation.Image(
-                                bitmap = item.second.asImageBitmap(),
-                                contentDescription = "PDF page " + item.first,
-                                modifier = Modifier.fillMaxWidth().height(132.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                            Text("Position " + (visualPageOrder.indexOf(item.first) + 1) + " · Page " + item.first, style = MaterialTheme.typography.labelMedium)
-                            Text(if (selected) "Included" else "Excluded", style = MaterialTheme.typography.labelSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { onMoveVisualPage(item.first, -1) }, enabled = visualPageOrder.indexOf(item.first) > 0) { Text("←") }
-                                TextButton(onClick = { onMoveVisualPage(item.first, 1) }, enabled = visualPageOrder.indexOf(item.first) in 0 until visualPageOrder.lastIndex) { Text("→") }
-                            }
-                        }
+                        Text("Export entered pages · original quality")
                     }
-                }
-            }
-            if (pageCount > pageThumbnails.size) {
-                Text("Showing first " + pageThumbnails.size + " of " + pageCount + " pages. Use the page-range field for later pages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { requestDuplexChange("page selection") { onClearPreviewSelection() } }, enabled = selectedPreviewPages.isNotEmpty()) { Text("Clear selection") }
-                TextButton(onClick = onSaveVisualOrder, enabled = pageCount > 1) { Text("Save visual order") }
-            }
-        }
-
-        SectionHeading("Rotate and remove pages", "Edit individual pages without rasterising the PDF")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Rotate pages in 90° steps or remove unwanted pages. This creates a separate edited PDF; the original stays unchanged.", style = MaterialTheme.typography.bodyMedium)
-                pageThumbnails.forEach { item ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("Page " + item.first, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text((pageRotations[item.first] ?: 0).toString() + "°")
-                        TextButton(onClick = { onRotatePdfPage(item.first) }) { Text("Rotate") }
-                        TextButton(onClick = { onToggleDeletedPdfPage(item.first) }) { Text(if (deletedPdfPages.contains(item.first)) "Restore" else "Remove") }
+                    Button(onClick = onCreatePagePdf, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
+                        Text("Create reordered / extracted PDF")
                     }
-                    if (item.first != pageThumbnails.lastOrNull()?.first) HorizontalDivider()
-                }
-                if (pageCount > pageThumbnails.size) Text("Only the first " + pageThumbnails.size + " pages have individual controls. Later pages remain unchanged.", style = MaterialTheme.typography.bodySmall)
-                Text(deletedPdfPages.size.toString() + " page(s) marked for removal", style = MaterialTheme.typography.labelMedium)
-                Button(onClick = onSaveEditedPdf, enabled = pageCount > 0 && deletedPdfPages.size < pageCount, modifier = Modifier.fillMaxWidth()) {
-                    Text("Save rotated / cleaned PDF")
-                }
-            }
-        }
-
-        SectionHeading("Pages per sheet", "Fit multiple PDF pages onto one physical sheet")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 2, 4).forEach { count ->
-                        FilterChip(selected = pdfPagesPerSheet == count, onClick = { requestDuplexChange("pages per sheet") { onPdfPagesPerSheet(count) } }, enabled = !bookletMode, label = { Text(if (count == 1) "1 page" else "$count pages") })
-                    }
-                }
-                Text(
-                    if (bookletMode) "Booklet mode controls the layout: two portrait pages are placed side by side on landscape sheets."
-                    else when (pdfPagesPerSheet) { 1 -> "One PDF page per sheet."; 2 -> "Two pages side by side on each sheet."; else -> "Four pages in a 2 × 2 grid on each sheet." },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (!bookletMode && pdfPagesPerSheet > 1) Text("Pages are reduced to fit. Check the print preview before printing small text.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        SectionHeading("Booklet printing", "Arrange pages for folding")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            ListItem(
-                headlineContent = { Text("Booklet layout") },
-                supportingContent = { Text("Pages are automatically reordered for folding. If the selected page count is not divisible by four, blank pages are added at the end.") },
-                trailingContent = { Switch(checked = bookletMode, onCheckedChange = { value -> requestDuplexChange("booklet mode") { onBookletMode(value) } }) }
-            )
-        }
-
-        if (bookletMode) {
-            SectionHeading("Booklet preview", "Check the page pairs before printing")
-            if (pageCount <= 0) {
-                Text("Choose a PDF to preview its booklet layout.", style = MaterialTheme.typography.bodySmall)
-            } else if (bookletSheets.isEmpty()) {
-                Text("Enter a valid page range to see the booklet preview.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            } else {
-                Text("${bookletSheets.size} landscape sheet(s) · ${bookletSheets.size * 2} sides · blank pages shown where needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                bookletSheets.forEachIndexed { index, sheet ->
-                    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Sheet ${index + 1}", style = MaterialTheme.typography.titleSmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                BookletPreviewSide("FRONT", sheet.frontLeft, sheet.frontRight, Modifier.weight(1f))
-                                BookletPreviewSide("BACK", sheet.backLeft, sheet.backRight, Modifier.weight(1f))
-                            }
-                        }
+                    HorizontalDivider()
+                    Text("Combine two or more PDFs into one document.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = onMergePdfs, modifier = Modifier.fillMaxWidth()) {
+                        Text("Select PDFs to merge")
                     }
                 }
             }
         }
 
-        SectionHeading("Ink-saving option", "Prepare a grayscale copy before printing")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            ListItem(
-                headlineContent = { Text("Grayscale printing") },
-                supportingContent = { Text("Convert PDF pages to black and white. This may reduce colour-ink use; actual ink savings depend on printer settings.") },
-                trailingContent = { Switch(checked = grayscalePdf, onCheckedChange = { value -> requestDuplexChange("grayscale setting") { onGrayscalePdf(value) } }) }
-            )
-        }
-
-        SectionHeading("Pages to print", "Choose all pages or enter specific page numbers")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = pageRange,
-                    onValueChange = { value -> requestDuplexChange("page selection") { onPageRangeChange(value) } },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Page range") },
-                    placeholder = { Text("All pages or 1-5, 8, 10-12") },
-                    supportingText = { Text("Use commas for separate pages and hyphens for ranges. Example: 1-5, 8, 10-12.") },
-                    singleLine = true,
-                    enabled = pageCount > 0
-                )
-                Text(
-                    if (pageCount > 0) "Document has $pageCount pages. The range is checked when you start printing."
-                    else "Choose a PDF to enable page selection.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { requestDuplexChange("page selection") { onPagePreset("all") } }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("All") }
-                    OutlinedButton(onClick = { requestDuplexChange("page selection") { onPagePreset("odd") } }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Odd") }
-                    OutlinedButton(onClick = { requestDuplexChange("page selection") { onPagePreset("even") } }, enabled = pageCount > 0, modifier = Modifier.weight(1f)) { Text("Even") }
-                }
-            }
-        }
-
-        SectionHeading("PDF document tools", "Merge files or create a reordered/extracted copy")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Export only the page numbers entered below. This preserves PDF text and vector graphics and does not apply the 300-DPI print upscaling.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(
-                    value = pageOrderInput,
-                    onValueChange = onPageOrderInput,
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Page numbers to export / page order") },
-                    placeholder = { Text("Example: 428-438 or 3, 1, 2") },
-                    supportingText = { Text("Use page numbers from the PDF itself, comma-separated or as ranges. This field is used by both export buttons; blank input is not accepted for original-quality export.") },
-                    singleLine = true,
-                    enabled = pageCount > 0
-                )
-                OutlinedButton(
-                    onClick = onExportCurrentSelection,
-                    enabled = pageCount > 0 && pageOrderInput.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Export entered pages · original quality")
-                }
-                Button(onClick = onCreatePagePdf, enabled = pageCount > 0, modifier = Modifier.fillMaxWidth()) {
-                    Text("Create reordered / extracted PDF")
-                }
-                HorizontalDivider()
-                Text("Merge multiple PDFs without converting pages into images.", style = MaterialTheme.typography.bodyMedium)
-                OutlinedButton(onClick = onMergePdfs, modifier = Modifier.fillMaxWidth()) {
-                    Text("Select PDFs to merge")
-                }
-            }
-        }
-
-        }
-        if (selectedTool == "print") {
-        SectionHeading("Single-sided printing", "Print selected pages on one side only")
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Use the page-range field above to print only the pages you need. This works independently of manual duplex.", style = MaterialTheme.typography.bodyMedium)
-                Button(
-                    onClick = onPrintSingle,
-                    enabled = pageCount > 0,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Print selected pages · single-sided") }
-            }
-        }
-
-        }
         if (selectedTool == "duplex") {
         DuplexWorkflowScreen(
             pageCount = pageCount, pageRange = pageRange,
@@ -1358,21 +1440,24 @@ private fun FlipDuplexScreen(
         )
 
         }
-        Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Activity", style = MaterialTheme.typography.titleMedium)
-                Text(status, style = MaterialTheme.typography.bodyMedium)
+        Card(
+            Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Activity", style = MaterialTheme.typography.titleSmall)
+                Text(status, style = MaterialTheme.typography.bodySmall)
                 if (history.isNotEmpty()) {
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                    Text("Recent print submissions", style = MaterialTheme.typography.labelLarge)
-                    history.take(5).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    Text("Recent submissions", style = MaterialTheme.typography.labelMedium)
+                    history.take(3).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
                     Text("History records jobs sent to Android's print service, not confirmed completed prints.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         Text("Files remain on this device. Printing is handled by Android's print service.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-
+}
 
 private data class BookletSheetPreview(
     val frontLeft: Int?,
